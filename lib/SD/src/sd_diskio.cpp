@@ -101,6 +101,9 @@ const char *fferr2str[] = {
 // Ready only after two consecutive 0xFF: after the MISO release clock in sdDeselectCard(),
 // re-selecting a card that is still programming can return one non-zero transition byte
 // before it drives DO low (same idea as ESP-IDF sdspi poll_busy()).
+// Ready only after two consecutive 0xFF: after the MISO release clock in sdDeselectCard(),
+// re-selecting a card that is still programming can return one non-zero transition byte
+// before it drives DO low (same idea as ESP-IDF sdspi poll_busy()).
 bool sdWait(uint8_t pdrv, int timeout) {
     uint8_t ff_count = 0;
     uint32_t start = millis();
