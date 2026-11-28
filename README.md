@@ -117,6 +117,7 @@ Things that need to be done in future updates
      * [x] Port to [SeeedStudio reTerminal E1001 Monochrome e-Paper Display](https://www.seeedstudio.com/reTerminal-E1001-p-6534.html?sensecap_affiliate=dhriNBA&referring_service=link)
      * [x] Port to [SeeedStudio SenseCAP Indicator](https://www.seeedstudio.com/SenseCAP-Indicator-D1L-for-Meshtastic-p-6304.html?sensecap_affiliate=dhriNBA&referring_service=link)
      * [x] Port to [Waveshare ESP32-S3 2.06inch AMOLED Touch Watch](https://www.waveshare.com/esp32-s3-touch-amoled-2.06.htm?&aff_id=179888), thanks to @nevelate
+     * [x] Port to [Waveshare ESP32-S3 2.16inch AMOLED Touch](https://www.waveshare.com/esp32-s3-touch-amoled-2.16.htm?&aff_id=179888) (480x480, CO5300 + CST9220)
      * [x] Port to [Waveshare ESP32-C5-Touch-LCD-3.5](https://www.waveshare.com/esp32-c5-touch-lcd-3.5.htm?&aff_id=179888)
      * [x] Port to [ESP32-S3 ES3C28P 4.0"](https://www.lcdwiki.com/4.0inch_ESP32-S3_Display)
      * [x] **BETA**: [XTeink X4 Pro](https://www.xteink.com/products/xteink-x4-pro-pocket-ereader) Validated UC8xxx display.
