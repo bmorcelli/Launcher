@@ -388,6 +388,14 @@
             "link": "https://www.lcdwiki.com/4.0inch_ESP32-32E_Display",
             "family": "ESP32",
             "id": "ESP32-E32R40T"
+        },
+        {
+            "display": true,
+            "name": "ES3C35P 3.5in",
+            "description": "",
+            "link": "https://www.lcdwiki.com/3.5inch_ESP32-S3_Display",
+            "family": "ESP32-S3",
+            "id": "lcdwiki-es3c35p"
         }
     ],
     "Lilygo": [
