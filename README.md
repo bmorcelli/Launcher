@@ -109,7 +109,7 @@ Things that need to be done in future updates
      * [x] Port to [Waveshare ESP32-C6 Touch LCD 2.8"](https://www.waveshare.com/esp32-c6-touch-lcd-2.8.htm?aff_id=179888), thanks to @ApexDevelopment
      * [x] Port to [Waveshare ESP32-S3 Touch Amoled 2.16¨](https://www.waveshare.com/esp32-s3-touch-amoled-2.16.htm?aff_id=179888), thanks to @cos2004
      * [x] Port to [Heltec WiFi Lora Expansion kit V2](https://heltec.org/project/v4-r8-ex/) thanks to @valleytechsolutions
-     * [ ] Port to [LCDwiki ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) thanks to @EnygmaINC
+     * [x] Port to [LCDwiki ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) thanks to @EnygmaINC
      * [ ] Port to [Cerberus by 463n7.io](https://463n7.io/products/cerberus-development-board)
 
 * 3.0.0:
