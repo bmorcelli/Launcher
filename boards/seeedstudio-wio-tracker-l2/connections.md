@@ -1,5 +1,7 @@
-Seeed Studio Wio Tracker L2 -- Wio-S3 module (ESP32-S3 + SX1262), 16MB flash,
-8MB octal PSRAM, 3.2" 240x320 IPS touchscreen, microSD, 3000mAh Li-ion.
+Seeed Studio Wio Tracker L2 and L2 Pro use the same
+`seeedstudio-wio-tracker-l2` Launcher image for the 3.2" IPS touchscreen.
+Both have a Wio-S3 module (ESP32-S3 + SX1262), 16MB flash, 8MB octal PSRAM
+and microSD. The Pro adds the enclosure and a 3000mAh battery.
 
 Pinout taken from Meshtastic's `variants/esp32s3/seeed_wio_tracker_L2`
 (`variant.h`, `src/platform/extra_variants/seeed_wio_tracker_l2/variant.cpp`,
@@ -30,9 +32,8 @@ Wiki: https://wiki.seeedstudio.com/meshtastic_wio_tracker_l2_intro/
   P04 is just parked high, same as Meshtastic does.
 
 ## Backlight -- LP5814 (I2C 0x2C)
-4 LED channels driven together; PWM registers 0x18..0x1B, fed by
-`hal_bright_curve()`. Initialized in `_setup_gpio()` because `setBrightness()`
-runs before `_post_setup_gpio()`.
+Registers 0x18..0x1B receive the four PWM values in one I2C transaction.
+The idle dimmer uses a nonzero duty. Screen off writes zero.
 
 ## I2C bus (SDA 47, SCL 48, 100kHz)
 | Address | Device |
@@ -79,5 +80,5 @@ SX1262 LoRa (SCK 4, MISO 5, MOSI 6, CS 21 held high, RST 7, DIO1 9, BUSY 8),
 L76K GNSS (TX 17, RX 18), ES8311/ES7243E audio (I2S 10/11/12/15/16).
 
 ## Power off
-Backlight, LCD, SD and battery ADC rails off, then deep sleep with wake on
-GPIO0. There is no PMIC; the physical power switch cuts the battery.
+Launcher puts the backlight in standby, powers down the SD and battery ADC,
+then cuts the LCD/touch rail. Deep sleep uses GPIO0 (U/B) for wakeup.
