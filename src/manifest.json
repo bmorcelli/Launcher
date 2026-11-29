@@ -817,6 +817,14 @@
         },
         {
             "display": true,
+            "name": "Waveshare ESP32-S3 Touch AMOLED 2.16in",
+            "description": "",
+            "link": "https://www.waveshare.com/esp32-s3-touch-amoled-2.16.htm?aff_id=179888",
+            "family": "ESP32-S3",
+            "id": "waveshare-esp32-s3-touch-amoled-216"
+        },
+        {
+            "display": true,
             "name": "Waveshare ESP32-C5 LCD 1.47in",
             "description": "",
             "link": "https://www.waveshare.com/esp32-c5-lcd-1.47.htm?&aff_id=179888",
@@ -846,6 +854,22 @@
             "link": "https://www.waveshare.com/esp32-c6-lcd-1.3.htm?&aff_id=179888",
             "family": "ESP32-C6",
             "id": "waveshare-esp32-c6-lcd-130"
+        },
+        {
+            "display": true,
+            "name": "Waveshare ESP32-C6 Touch LCD 1.3in",
+            "description": "",
+            "link": "https://www.waveshare.com/esp32-c6-touch-lcd-2.8.htm?aff_id=179888",
+            "family": "ESP32-C6",
+            "id": "waveshare-esp32-c6-touch-lcd-28"
+        },
+        {
+            "display": true,
+            "name": "Waveshare ESP32-C3 LCD 1.47in",
+            "description": "",
+            "link": "https://www.waveshare.com/esp32-c3-lcd-1.47.htm?&aff_id=179888",
+            "family": "ESP32-C3",
+            "id": "waveshare-esp32-c3-lcd-147"
         },
         {
             "display": true,
