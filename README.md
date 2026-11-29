@@ -104,7 +104,10 @@ Things that need to be done in future updates
      * [x] **Fix:** Improve SD Card compatibility, bringing back Cards that used to work on previous versions of Launcher and stopped working after move to IDF 5.x based frameworks, special thanks to @Scrayil for pointing the solution
      * [x] **Fix:** issue that cause Wifi password corruption, thanks to @fermintm
      * [x] **Fix:** issue that causes SeeedStudio ReTerminal Sticky to no get back to Launcher, thanks to @Fede-26
-     * [x] Port to [Waveshare ESP32-P4-WIFI5 5inch display](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-5.htm?&aff_id=179888) thanks to @fermintm
+     * [x] Port to [Waveshare ESP32-P4-WIFI5 5inch display](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-5.htm?aff_id=179888) thanks to @fermintm
+     * [x] Port to [Waveshare ESP32-C3 LCD 1.47"](https://www.waveshare.com/esp32-c3-lcd-1.47.htm?aff_id=179888), thanks to @ApexDevelopment
+     * [x] Port to [Waveshare ESP32-C6 Touch LCD 2.8"](https://www.waveshare.com/esp32-c6-touch-lcd-2.8.htm?aff_id=179888), thanks to @ApexDevelopment
+     * [x] Port to [Waveshare ESP32-S3 Touch Amoled 2.16¨](https://www.waveshare.com/esp32-s3-touch-amoled-2.16.htm?aff_id=179888), thanks to @cos2004
      * [x] Port to [Heltec WiFi Lora Expansion kit V2](https://heltec.org/project/v4-r8-ex/) thanks to @valleytechsolutions
      * [ ] Port to [LCDwiki ES3C35P](https://www.lcdwiki.com/3.5inch_ESP32-S3_Display) thanks to @EnygmaINC
      * [ ] Port to [Cerberus by 463n7.io](https://463n7.io/products/cerberus-development-board)
