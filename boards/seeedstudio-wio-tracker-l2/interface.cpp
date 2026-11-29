@@ -34,6 +34,7 @@
 
 static IoExpanderXL9555 io;
 static bool expanderReady = false;
+void launcherInputLock();
 
 static void i2cWrite(uint8_t addr, uint8_t reg, uint8_t val) {
     Wire.beginTransmission(addr);
@@ -69,20 +70,23 @@ static DeviceTouch touchCfg() {
 
 // LP5814: 4 LED channels in parallel on the backlight, PWM per channel at 0x18..0x1B.
 static void lp5814SetPwm(uint8_t duty) {
-    for (uint8_t i = 0; i < 4; i++) i2cWrite(LP5814_ADDR, 0x18 + i, duty);
+    Wire.beginTransmission(LP5814_ADDR);
+    Wire.write(0x18); // OUT0..3 manual PWM, consecutive auto-incrementing registers
+    for (uint8_t i = 0; i < 4; i++) Wire.write(duty);
+    Wire.endTransmission();
 }
 
 static void lp5814Init() {
-    i2cWrite(LP5814_ADDR, 0x00, 0x01);                                    // chip enable
-    i2cWrite(LP5814_ADDR, 0x01, 0x01);                                    // 51mA max current
-    i2cWrite(LP5814_ADDR, 0x02, 0x00);                                    // outputs off while configuring
-    i2cWrite(LP5814_ADDR, 0x04, 0x4E);                                    // dim mode
-    i2cWrite(LP5814_ADDR, 0x05, 0xF0);                                    // engine mode
+    i2cWrite(LP5814_ADDR, 0x00, 0x01); // chip enable
+    i2cWrite(LP5814_ADDR, 0x01, 0x01); // 51mA max current
+    i2cWrite(LP5814_ADDR, 0x02, 0x00); // outputs off while configuring
+    lp5814SetPwm(0);                   // Clear the previous firmware's brightness before enabling outputs.
+    i2cWrite(LP5814_ADDR, 0x04, 0x4E); // dim mode
+    i2cWrite(LP5814_ADDR, 0x05, 0xF0); // engine mode
     for (uint8_t i = 0; i < 4; i++) i2cWrite(LP5814_ADDR, 0x14 + i, 200); // DC current
     i2cWrite(LP5814_ADDR, 0x02, 0x0F);                                    // all 4 channels on
     i2cWrite(LP5814_ADDR, 0x0F, 0x55);                                    // latch
     launcherDelayMs(5);
-    lp5814SetPwm(0);
 }
 
 /***************************************************************************************
@@ -119,6 +123,9 @@ void _setup_gpio() {
     io.pinMode(EXP_BAT_ADC_EN, OUTPUT);
     io.digitalWrite(EXP_BAT_ADC_EN, HIGH);
 
+    // The backlight controller retains its state across a warm reset.
+    lp5814Init();
+
     // LCD power and reset, before tft->begin().
     io.pinMode(EXP_LCD_PWR_EN, OUTPUT);
     io.digitalWrite(EXP_LCD_PWR_EN, HIGH);
@@ -143,9 +150,6 @@ void _setup_gpio() {
     io.digitalWrite(EXP_TP_RST, HIGH);
     launcherDelayMs(60);
     io.pinMode(EXP_TP_INT, INPUT);
-
-    // setBrightness() runs before _post_setup_gpio(), so the backlight driver comes up here.
-    lp5814Init();
 }
 
 /***************************************************************************************
@@ -201,7 +205,10 @@ int getBattery() {
 ** location: settings.cpp
 ** set brightness value
 **********************************************************************/
-void _setBrightness(uint8_t brightval) { lp5814SetPwm(hal_bright_curve(brightval)); }
+void _setBrightness(uint8_t brightval) {
+    // The 5% idle dimmer must stay lit until turnOffDisplay() requests zero.
+    lp5814SetPwm(brightval ? hal_bright_curve(brightval, {1, 255}) : 0);
+}
 
 /*********************************************************************
 ** Function: InputHandler
@@ -256,13 +263,17 @@ void InputHandler(void) {
 ** Turns off the device (or try to)
 **********************************************************************/
 void powerOff() {
+    esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, LOW);
+    launcherInputLock(); // Stop touch and button polling while removing power from the I2C devices.
+    isSleeping = true;
     lp5814SetPwm(0);
+    i2cWrite(LP5814_ADDR, 0x00, 0x00); // standby until the next boot
     if (expanderReady) {
-        io.digitalWrite(EXP_LCD_PWR_EN, LOW);
         io.digitalWrite(EXP_SD_PWR_EN, LOW);
         io.digitalWrite(EXP_BAT_ADC_EN, LOW);
+        // The unpowered touch controller can hold the I2C bus low. Cut its rail last.
+        io.digitalWrite(EXP_LCD_PWR_EN, LOW);
     }
-    esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, LOW);
-    vTaskDelay(pdMS_TO_TICKS(200));
+    Wire.end();
     esp_deep_sleep_start();
 }
