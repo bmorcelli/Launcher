@@ -29,12 +29,10 @@ bool launcherSelectInstallLayout(
     std::vector<LauncherInstallDataPartition> &dataPartitions, LauncherPartitionEntry &appEntry, String &error
 );
 
-// "Update <app>" target: the installed app partition carrying the label an install of
-// `displayName` would create, when launcherSelectUpdateLayout can fit this image into it.
-// Returns its label, or "" if none.
+// "Update <app>" target: returns `label` (an installed app, see launcherFindAppLabelForSource)
+// when launcherSelectUpdateLayout can fit this image into it, or "" if it can't.
 String launcherInstallUpdateTarget(
-    const String &displayName, size_t updateSize,
-    const std::vector<LauncherInstallDataPartition> &dataPartitions
+    const String &label, size_t updateSize, const std::vector<LauncherInstallDataPartition> &dataPartitions
 );
 
 // Layout for "Update <app>": the app goes back into its own `label` partition when it fits.

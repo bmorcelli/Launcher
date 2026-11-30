@@ -71,12 +71,11 @@ bool launcherPrepareInstallDataPartitions(
 }
 
 String launcherInstallUpdateTarget(
-    const String &displayName, size_t updateSize,
-    const std::vector<LauncherInstallDataPartition> &dataPartitions
+    const String &label, size_t updateSize, const std::vector<LauncherInstallDataPartition> &dataPartitions
 ) {
+    if (label.isEmpty()) return "";
     LauncherPartitionTable table;
     if (!launcherPartitionReadCurrent(table, nullptr)) return "";
-    String label = launcherPartitionSanitizedAppLabelBase(displayName);
     std::vector<LauncherInstallDataPartition> parts = dataPartitions;
     LauncherPartitionEntry appEntry;
     String error;

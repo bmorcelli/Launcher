@@ -44,6 +44,44 @@ void launcherSaveInstalledAppMetadata(
     metadata.fatLabels = fatLabels;
     metadata.spiffsLabel = spiffsLabel;
     metadata.appNum = generateAppNum(sourceName);
+    int slash = sourceName.lastIndexOf('/');
+    int backslash = sourceName.lastIndexOf('\\');
+    metadata.sourceFile = sourceName.substring((slash > backslash ? slash : backslash) + 1);
     launcherSaveAppMetadata(metadata);
     lastInstalledApp = metadata.name;
+}
+
+BackupInstallInfo launcherInstallPreviousBackup(const String &sourceName, const String &oldAppNum) {
+    BackupInstallInfo prev = loadInstalledFromConfig(generateAppNum(sourceName));
+    if (prev.appNum.isEmpty() && !oldAppNum.isEmpty()) prev = loadInstalledFromConfig(oldAppNum);
+    return prev;
+}
+
+void launcherRegisterInstalledBackup(
+    const String &sourceName, const String &appName, const String &oldAppNum,
+    const std::vector<LauncherInstallDataPartition> &dataPartitions
+) {
+    const String appNum = generateAppNum(sourceName);
+    // Backups of the replaced app now belong to this source: re-key them (paths move with the folder).
+    migrateInstalledAppNum(oldAppNum, appNum, sourceName, appName);
+    BackupInstallInfo prev = launcherInstallPreviousBackup(sourceName, oldAppNum);
+
+    BackupInstallInfo info;
+    info.appNum = appNum;
+    info.sdFilepath = sourceName;
+    info.appName = appName;
+    for (const auto &dp : dataPartitions) {
+        if (!dp.hasEntry) continue;
+        BackupPartitionInfo part;
+        part.label = dp.label;
+        part.type = dp.subtype == 0x81 ? "FAT" : dp.subtype == 0x83 ? "LittleFS" : "SPIFFS";
+        for (const auto &bp : prev.partitions) {
+            if (bp.label == part.label && !bp.lastBackupPath.isEmpty()) {
+                part.lastBackupPath = bp.lastBackupPath;
+                break;
+            }
+        }
+        info.partitions.push_back(part);
+    }
+    saveInstalledToConfig(info);
 }

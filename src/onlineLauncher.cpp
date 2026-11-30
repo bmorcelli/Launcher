@@ -481,10 +481,12 @@ bool flashRawRangeFromHttp(
     return ok;
 }
 
+// `sourceFile` names the install in the app registry and backupData.json ("ota::/<file>");
+// empty uses the URL's file name.
 bool installFirmwareDynamic(
     const String &fileAddr, const String &file, uint32_t appSize, uint32_t appPartitionSize,
     uint32_t appOffset, bool nb, std::vector<LauncherInstallDataPartition> &dataPartitions,
-    const String &installedName, const String &updateLabel = ""
+    const String &installedName, const String &updateLabel = "", const String &sourceFile = ""
 ) {
     String error;
     LauncherPartitionTable table;
@@ -593,15 +595,18 @@ bool installFirmwareDynamic(
             if (dp.subtype == 0x81) fatLabels.push_back(dp.label);
             else registeredSpiffsLabel = dp.label;
         }
+        String sourceName = sourceFile;
+        if (sourceName.isEmpty()) {
+            sourceName = file.substring(0, file.indexOf('?') >= 0 ? file.indexOf('?') : file.length());
+            sourceName = sourceName.substring(sourceName.lastIndexOf('/') + 1);
+        }
+        // Not an SD path: "ota::/" keeps it apart from SD installs of a file with the same name.
+        sourceName = "ota::/" + sourceName;
         launcherSaveInstalledAppMetadata(
-            table, appEntry, file, installedName, fatLabels, registeredSpiffsLabel
+            table, appEntry, sourceName, installedName, fatLabels, registeredSpiffsLabel
         );
-        // OTA (http) installs are not registered in backupData.json and are not
-        // backed up: the source is a URL, not an SD file, so there is nothing to
-        // tie a backup to when reinstalling. An update keeps the replaced app's
-        // backups reachable under the new appNum.
-        migrateInstalledAppNum(
-            oldAppNum, generateAppNum(file), file, launcherInstallAppDisplayName(file, installedName)
+        launcherRegisterInstalledBackup(
+            sourceName, launcherInstallAppDisplayName(sourceName, installedName), oldAppNum, dataPartitions
         );
     }
 
@@ -878,13 +883,18 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
 
     String manifestName = detail["name"].as<String>();
     if (!manifestName.isEmpty()) installedName = manifestName;
+    // Same file name "Download->SD" saves, so OTA and SD installs of a release match each other.
+    String sourceFile = installedName;
+    String versionSuffix = " - " + version;
+    if (sourceFile.endsWith(versionSuffix)) sourceFile.remove(sourceFile.length() - versionSuffix.length());
+    sourceFile = replaceChars(sourceFile + "." + version.substring(0, 10)) + ".bin";
 
-    // "Update <app>" when an app partition named like this install's exists and the image
-    // fits in it, in free space next to it, or after compacting the flash.
+    // "Update <app>" when an installed app came from a file with the same version-free name
+    // and the image fits in it, in free space next to it, or after compacting the flash.
     String updateLabel;
     {
         String label = launcherInstallUpdateTarget(
-            launcherInstallAppDisplayName(file, installedName), appPartitionSize, dataPartitions
+            launcherFindAppLabelForSource(sourceFile), appPartitionSize, dataPartitions
         );
         if (!label.isEmpty()) {
             int choice = -1;
@@ -908,7 +918,8 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
             nb,
             dataPartitions,
             installedName,
-            updateLabel
+            updateLabel,
+            sourceFile
         )) {
         launcherDelayMs(2500);
     }

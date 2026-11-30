@@ -454,10 +454,11 @@ RESTART:
         {
             String updateLabel = sdFirmwareUpdateTarget(fileToUse);
             if (!updateLabel.isEmpty()) {
+                // Right after "Install", never first: an accidental OK must not overwrite an app.
                 opt.insert(
-                    opt.begin(), {"Update " + launcherAppDisplayNameForLabel(updateLabel.c_str()), [=]() {
-                                      updateFromSD(fileToUse, updateLabel);
-                                  }}
+                    opt.begin() + 1, {"Update " + launcherAppDisplayNameForLabel(updateLabel.c_str()), [=]() {
+                                          updateFromSD(fileToUse, updateLabel);
+                                      }}
                 );
             }
         }
@@ -687,11 +688,8 @@ static bool installFromSdDynamic(
         return false;
     }
 
-    String appNum = generateAppNum(path);
     bool shouldRestore = false;
-    BackupInstallInfo prevInstall = loadInstalledFromConfig(appNum);
-    if (prevInstall.appNum.isEmpty() && !oldAppNum.isEmpty())
-        prevInstall = loadInstalledFromConfig(oldAppNum);
+    BackupInstallInfo prevInstall = launcherInstallPreviousBackup(path, oldAppNum);
     if (!prevInstall.appNum.isEmpty()) {
         std::vector<String> restorable;
         for (const auto &bp : prevInstall.partitions) {
@@ -793,28 +791,7 @@ static bool installFromSdDynamic(
             table, appEntry, path, installedAppNameFromPath(path), fatLabels, registeredSpiffsLabel
         );
         saveIntoNVS();
-        // Backups of the replaced app now belong to this file: re-key them (paths move with the folder).
-        if (migrateInstalledAppNum(oldAppNum, appNum, path, installedAppNameFromPath(path)))
-            prevInstall = loadInstalledFromConfig(appNum);
-
-        BackupInstallInfo bkInfo;
-        bkInfo.appNum = appNum;
-        bkInfo.sdFilepath = path;
-        bkInfo.appName = installedAppNameFromPath(path);
-        for (const auto &dp : dataPartitions) {
-            if (!dp.hasEntry) continue;
-            BackupPartitionInfo part;
-            part.label = dp.label;
-            part.type = dp.subtype == 0x81 ? "FAT" : dp.subtype == 0x83 ? "LittleFS" : "SPIFFS";
-            for (const auto &bp : prevInstall.partitions) {
-                if (bp.label == part.label && !bp.lastBackupPath.isEmpty()) {
-                    part.lastBackupPath = bp.lastBackupPath;
-                    break;
-                }
-            }
-            bkInfo.partitions.push_back(part);
-        }
-        saveInstalledToConfig(bkInfo);
+        launcherRegisterInstalledBackup(path, installedAppNameFromPath(path), oldAppNum, dataPartitions);
     }
 
     success = true;
@@ -944,20 +921,16 @@ String sdFirmwareUpdateTarget(const String &path) {
     String lowerPath = path;
     lowerPath.toLowerCase();
     if (!lowerPath.endsWith(".bin")) return "";
-    // Cheap name check first, so most files never get their image parsed.
-    String appName = installedAppNameFromPath(path);
-    LauncherPartitionTable table;
-    if (!launcherPartitionReadCurrent(table, nullptr)) return "";
-    const LauncherPartitionEntry *entry =
-        launcherPartitionFindByLabel(table, launcherPartitionSanitizedAppLabelBase(appName).c_str());
-    if (!entry || !launcherPartitionIsReplaceableApp(*entry)) return "";
+    // Cheap registry check first, so most files never get their image parsed.
+    String label = launcherFindAppLabelForSource(path);
+    if (label.isEmpty()) return "";
     uint32_t app_size = 0;
     uint32_t app_offset = 0;
     std::vector<LauncherInstallDataPartition> dataPartitions;
     File file = SDM.open(path);
     bool parsed = file && readSdInstallImage(file, app_size, app_offset, dataPartitions) && app_size > 0;
     if (file) file.close();
-    return parsed ? launcherInstallUpdateTarget(appName, app_size, dataPartitions) : "";
+    return parsed ? launcherInstallUpdateTarget(label, app_size, dataPartitions) : "";
 }
 
 /***************************************************************************************
