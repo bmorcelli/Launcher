@@ -2,6 +2,7 @@
 from PIL import Image, ImageDraw, ImageFont
 import argparse
 import random
+from pathlib import Path
 
 parser = argparse.ArgumentParser(description="Gera a imagem de boot do Launcher em PNG")
 parser.add_argument("--transparent", action="store_true", help="salva com fundo transparente no lugar do BGCOLOR")
@@ -12,7 +13,7 @@ if args.scale < 1:
 
 # Configurações
 S = args.scale
-WIDTH, HEIGHT = 434 * S, 180 * S
+WIDTH, HEIGHT = 434 * S, 207 * S
 # WIDTH, HEIGHT = 440, 354
 FGCOLOR = (0, 255, 0)  # Verde
 BGCOLOR = (0, 0, 0, 0) if args.transparent else (0, 0, 0)  # Transparente ou preto
@@ -23,8 +24,19 @@ NAME_W = 120 * S  # Largura da área do nome
 
 # Fontes
 font_small = ImageFont.load_default(15 * S)
-font_large = ImageFont.truetype("C:\\Windows\\Fonts\\OCRAEXT.TTF",82 * S)
-font_medium = ImageFont.truetype("C:\\Windows\\Fonts\\OCRAEXT.TTF",20 * S)
+font_paths = (
+    Path(__file__).with_name("OCRAEXT.TTF"),
+    Path("C:/Windows/Fonts/OCRAEXT.TTF"),
+    Path("/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"),
+    Path("/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"),
+    Path("/usr/share/fonts/liberation/LiberationMono-Regular.ttf"),
+)
+font_path = next((path for path in font_paths if path.is_file()), None)
+if font_path is None:
+    raise FileNotFoundError("Nenhuma fonte compatível encontrada para gerar a imagem")
+font_large = ImageFont.truetype(str(font_path), 82 * S)
+font_medium = ImageFont.truetype(str(font_path), 20 * S)
 
 # Função principal para atualizar frames
 def update_frame_with_border(img, do_all=False, var_name=0):
