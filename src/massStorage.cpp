@@ -20,8 +20,8 @@
 #include "soc/lp_system_struct.h"
 #include "soc/usb_wrap_struct.h"
 #elif CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
-#include "hal/clk_gate_ll.h"
-#include "soc/periph_defs.h"
+#include "esp_private/periph_ctrl.h"
+#include "hal/usb_wrap_ll.h"
 #include "soc/rtc_cntl_reg.h"
 #include "soc/usb_wrap_struct.h"
 #endif
@@ -139,8 +139,10 @@ void resetUsbDevicePeripheral() {
 #elif CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
     REG_CLR_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_IO_MUX_RESET_DISABLE);
     REG_CLR_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_RESET_DISABLE);
-    periph_ll_reset(PERIPH_USB_MODULE);
-    periph_ll_enable_clk_clear_rst(PERIPH_USB_MODULE);
+    PERIPH_RCC_ATOMIC() {
+        _usb_wrap_ll_enable_bus_clock(true);
+        _usb_wrap_ll_reset_register();
+    }
 #endif
 }
 

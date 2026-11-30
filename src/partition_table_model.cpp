@@ -12,7 +12,7 @@
 #include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
-#include <mbedtls/md5.h>
+#include <esp_rom_md5.h>
 #include <memory>
 
 uint32_t LAUNCHER_DEFAULT_SPIFFS_SIZE = 0x20000;
@@ -108,9 +108,17 @@ bool getFlashSize(uint32_t &flashSize, String *error) {
     return true;
 }
 
+void md5Compute(const uint8_t *data, size_t len, uint8_t *digest) {
+    md5_context_t ctx;
+    esp_rom_md5_init(&ctx);
+    esp_rom_md5_update(&ctx, data, len);
+    esp_rom_md5_final(digest, &ctx);
+}
+
 bool md5Matches(const uint8_t *data, size_t len, const uint8_t *expected) {
     uint8_t digest[16] = {0};
-    return mbedtls_md5(data, len, digest) == 0 && memcmp(digest, expected, sizeof(digest)) == 0;
+    md5Compute(data, len, digest);
+    return memcmp(digest, expected, sizeof(digest)) == 0;
 }
 
 bool launcherPartitionParseInternal(
@@ -263,10 +271,7 @@ bool launcherPartitionBuild(
 
     uint8_t *md5 = out + md5EntryOffset;
     writeU16(md5, kPartitionMagicMd5);
-    if (mbedtls_md5(out, md5EntryOffset, md5 + ESP_PARTITION_MD5_OFFSET) != 0) {
-        setError(error, "Could not calculate partition table MD5");
-        return false;
-    }
+    md5Compute(out, md5EntryOffset, md5 + ESP_PARTITION_MD5_OFFSET);
 
     return true;
 }

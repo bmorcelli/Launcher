@@ -1,5 +1,10 @@
 #include "wifi_crypto.h"
+#if __has_include("mbedtls/private/aes.h") // mbedtls 4 (ESP-IDF 6+)
+#define MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS
+#include "mbedtls/private/aes.h"
+#else
 #include "mbedtls/aes.h"
+#endif
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
