@@ -20,6 +20,15 @@
 #include "esp32-hal-periman.h"
 #include "esp_system.h"
 
+#ifdef LAUNCHER_EXPANDER_SD
+bool launcherSdBusBegin();
+void launcherSdBusEnd();
+bool launcherSdChipSelect(bool high);
+#define SD_SELECT(pin, high) launcherSdChipSelect(high)
+#else
+#define SD_SELECT(pin, high) (digitalWrite(pin, high), true)
+#endif
+
 extern "C" {
 #include "diskio.h"
 #include "ff.h"
@@ -124,7 +133,7 @@ void sdStop(uint8_t pdrv) { s_cards[pdrv]->spi->write(0xFD); }
 
 void sdDeselectCard(uint8_t pdrv) {
     ardu_sdcard_t *card = s_cards[pdrv];
-    digitalWrite(card->ssPin, HIGH);
+    SD_SELECT(card->ssPin, HIGH);
     card->spi->transfer(
         0xFF
     ); // 8 clocks with CS high so the card releases MISO (as ESP-IDF sdspi release_bus())
@@ -132,7 +141,7 @@ void sdDeselectCard(uint8_t pdrv) {
 
 bool sdSelectCard(uint8_t pdrv) {
     ardu_sdcard_t *card = s_cards[pdrv];
-    digitalWrite(card->ssPin, LOW);
+    if (!SD_SELECT(card->ssPin, LOW)) { return false; }
     bool s = sdWait(pdrv, 500);
     if (!s) {
         log_e("Select Failed");
@@ -435,11 +444,22 @@ struct AcquireSPI {
     ardu_sdcard_t *card;
     explicit AcquireSPI(ardu_sdcard_t *card) : card(card) {
         card->spi->beginTransaction(SPISettings(card->frequency, MSBFIRST, SPI_MODE0));
+#ifdef LAUNCHER_EXPANDER_SD
+        launcherSdBusBegin();
+#endif
     }
     AcquireSPI(ardu_sdcard_t *card, int frequency) : card(card) {
         card->spi->beginTransaction(SPISettings(frequency, MSBFIRST, SPI_MODE0));
+#ifdef LAUNCHER_EXPANDER_SD
+        launcherSdBusBegin();
+#endif
     }
-    ~AcquireSPI() { card->spi->endTransaction(); }
+    ~AcquireSPI() {
+#ifdef LAUNCHER_EXPANDER_SD
+        launcherSdBusEnd();
+#endif
+        card->spi->endTransaction();
+    }
 
 private:
     AcquireSPI(AcquireSPI const &);
@@ -462,7 +482,7 @@ private:
  *  - ACMD41 polled every 10 ms for up to 3 s, tolerating 3 errors.
  */
 static void sdIdleClockout(ardu_sdcard_t *card) {
-    digitalWrite(card->ssPin, HIGH);
+    SD_SELECT(card->ssPin, HIGH);
     for (uint8_t i = 0; i < 10; i++) { card->spi->transfer(0xFF); }
 }
 
@@ -481,14 +501,14 @@ DSTATUS ff_sd_initialize(uint8_t pdrv) {
     {
         static const uint8_t cmd0[6] = {0x40, 0, 0, 0, 0, 0x95};
         sdIdleClockout(card);
-        digitalWrite(card->ssPin, LOW);
+        if (!SD_SELECT(card->ssPin, LOW)) { goto unknown_card; }
         card->spi->writeBytes(cmd0, sizeof(cmd0));
         for (uint8_t i = 0; i < 8; i++) { card->spi->transfer(0xFF); }
         sdDeselectCard(pdrv);
         delay(20);
     }
     sdIdleClockout(card);
-    digitalWrite(card->ssPin, LOW);
+    if (!SD_SELECT(card->ssPin, LOW)) { goto unknown_card; }
     token = sdCommand(pdrv, GO_IDLE_STATE, 0, NULL);
     sdDeselectCard(pdrv);
     if (token != 1) {
@@ -675,9 +695,11 @@ uint8_t sdcard_init(uint8_t cs, SPIClass *spi, int hz) {
     card->type = CARD_NONE;
     card->status = STA_NOINIT;
 
+#ifndef LAUNCHER_EXPANDER_SD
     pinMode(card->ssPin, OUTPUT);
-    digitalWrite(card->ssPin, HIGH);
+    SD_SELECT(card->ssPin, HIGH);
     perimanSetPinBusExtraType(card->ssPin, "SD_SS");
+#endif
 
     s_cards[pdrv] = card;
 
