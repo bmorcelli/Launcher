@@ -36,6 +36,11 @@
         - "**.json"
         - "**.csv"
     workflow_dispatch:
+      inputs:
+        publish_beta:
+          description: "Upload binaries to the beta release and trigger the WebPage deploy"
+          type: boolean
+          default: true
 
   jobs:
     compile_sketch:
@@ -281,7 +286,7 @@
       name: Post-compile steps
       runs-on: ubuntu-latest
       needs: compile_sketch
-      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') || github.ref_type == 'tag'
+      if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || github.ref_type == 'tag'
       steps:
         - uses: actions/checkout@v5
           with:

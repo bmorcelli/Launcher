@@ -1,10 +1,7 @@
 #include "wifi_crypto.h"
-#if __has_include("mbedtls/private/aes.h") // mbedtls 4 (ESP-IDF 6+)
-#define MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS
-#include "mbedtls/private/aes.h"
-#else
-#include "mbedtls/aes.h"
-#endif
+// Use the hardware AES driver directly. Since mbedTLS 4 (ESP-IDF 6) the legacy
+// mbedtls_aes_* API no longer maps to it and links the software AES (~14KB).
+#include "aes/esp_aes.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -94,11 +91,11 @@ String wifiPwdEncrypt(const String &plain) {
     uint8_t iv[16];
     memcpy(iv, AES_IV, 16);
 
-    mbedtls_aes_context ctx;
-    mbedtls_aes_init(&ctx);
-    mbedtls_aes_setkey_enc(&ctx, key, 128);
-    mbedtls_aes_crypt_cbc(&ctx, MBEDTLS_AES_ENCRYPT, total, iv, buf, buf);
-    mbedtls_aes_free(&ctx);
+    esp_aes_context ctx;
+    esp_aes_init(&ctx);
+    esp_aes_setkey(&ctx, key, 128);
+    esp_aes_crypt_cbc(&ctx, ESP_AES_ENCRYPT, total, iv, buf, buf);
+    esp_aes_free(&ctx);
 
     String result = b64Encode(buf, total);
     free(buf);
@@ -127,11 +124,11 @@ static bool decryptOnce(const String &cipher, String &plain) {
     uint8_t iv[16];
     memcpy(iv, AES_IV, 16);
 
-    mbedtls_aes_context ctx;
-    mbedtls_aes_init(&ctx);
-    mbedtls_aes_setkey_dec(&ctx, key, 128);
-    mbedtls_aes_crypt_cbc(&ctx, MBEDTLS_AES_DECRYPT, binLen, iv, buf, buf);
-    mbedtls_aes_free(&ctx);
+    esp_aes_context ctx;
+    esp_aes_init(&ctx);
+    esp_aes_setkey(&ctx, key, 128);
+    esp_aes_crypt_cbc(&ctx, ESP_AES_DECRYPT, binLen, iv, buf, buf);
+    esp_aes_free(&ctx);
 
     // Validate and strip PKCS7 padding. Checking every pad byte (not just the
     // last) and rejecting control characters in the payload keeps a wrong-key
