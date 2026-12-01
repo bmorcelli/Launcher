@@ -273,7 +273,7 @@ void powerOff() {
     // power outright.
     _pcaPowerHoldRelease();
     launcherDelayMs(200);
-    esp_deep_sleep_enable_gpio_wakeup((gpio_num_t)BTN_SEL, ESP_GPIO_WAKEUP_GPIO_HIGH);
+    esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(1ULL << BTN_SEL, ESP_GPIO_WAKEUP_GPIO_HIGH);
     esp_deep_sleep_start();
 }
 

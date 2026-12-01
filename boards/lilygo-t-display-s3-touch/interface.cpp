@@ -13,7 +13,6 @@
 #define SEL_BTN 0
 #define DW_BTN 14
 
-#include <esp_adc_cal.h>
 bool readTouch = false;
 
 static DeviceTouch touchCfg() {

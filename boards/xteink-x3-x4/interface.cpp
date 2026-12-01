@@ -349,6 +349,6 @@ void powerOff() {
     gpio_deep_sleep_hold_en();
 
     // The C3 has no ext0/ext1 wake sources; GPIO wake-up is the one it offers.
-    esp_sleep_enable_gpio_wakeup(1ULL << PWR_BTN, ESP_GPIO_WAKEUP_GPIO_LOW);
+    esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(1ULL << PWR_BTN, ESP_GPIO_WAKEUP_GPIO_LOW);
     esp_deep_sleep_start();
 }
