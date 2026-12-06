@@ -15,8 +15,6 @@ static PowersSY6970 PMU;
 #define DW_BTN 16
 #define BTN_ACT LOW
 
-#include <esp_adc_cal.h>
-
 #define BOARD_I2C_SDA 5
 #define BOARD_I2C_SCL 6
 #define BOARD_SENSOR_IRQ 21

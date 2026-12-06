@@ -36,6 +36,11 @@
         - "**.json"
         - "**.csv"
     workflow_dispatch:
+      inputs:
+        publish_beta:
+          description: "Upload binaries to the beta release and trigger the WebPage deploy"
+          type: boolean
+          default: true
 
   jobs:
     compile_sketch:
@@ -50,6 +55,7 @@
         matrix:
           board:
             - { env: "arduino-nesso-n1"           }
+            # - { env: "m5stack-atoms3r"            }
             - { env: "m5stack-cardputer"          }
             - { env: "m5stack-cplus2"             }
             - { env: "m5stack-plus"               }
@@ -276,12 +282,39 @@
                 Launcher-*.bin
               retention-days: 5
               if-no-files-found: error
+    post_compile_measure:
+      name: Post-compile steps
+      runs-on: ubuntu-latest
+      needs: compile_sketch
+      if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.publish_beta) || github.ref_type == 'tag'
+      steps:
+        - uses: actions/checkout@v5
+          with:
+            submodules: false
+
+        - name: Download all artifacts
+          uses: actions/download-artifact@v7
+          with:
+            path: ~/LauncherArtifacts
+
+        - name: Move artifacts to the correct folders
+          run: |
+            set -x
+            pwd
+            mkdir -p artifacts
+            cp -f ~/LauncherArtifacts/*/*.bin artifacts
+            tree
+
+        - name: Analyze artifact partition usage
+          run: |
+            python support_files/size_analisys.py --on-folder artifacts --output size_analisys.txt
+
 
     post_compile_steps:
       name: Post-compile steps
       runs-on: ubuntu-latest
       needs: compile_sketch
-      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') || github.ref_type == 'tag'
+      if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta) || github.ref_type == 'tag'
       steps:
         - uses: actions/checkout@v5
           with:

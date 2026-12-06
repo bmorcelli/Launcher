@@ -20,8 +20,8 @@
 #include "soc/lp_system_struct.h"
 #include "soc/usb_wrap_struct.h"
 #elif CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
-#include "hal/clk_gate_ll.h"
-#include "soc/periph_defs.h"
+#include "esp_private/periph_ctrl.h"
+#include "hal/usb_wrap_ll.h"
 #include "soc/rtc_cntl_reg.h"
 #include "soc/usb_wrap_struct.h"
 #endif
@@ -36,7 +36,7 @@ bool s_usbMounted = false;
 
 // Temporary MSC I/O tracing to a log file for debugging the macOS mount failure
 // (https://github.com/bmorcelli/Launcher/issues/424). Disable once resolved.
-#define MSC_DEBUG_LOG 1
+#define MSC_DEBUG_LOG 0 // 1 for debug
 #if MSC_DEBUG_LOG
 constexpr const char *kMscLogPath = "/Launcher_error.log";
 
@@ -139,8 +139,10 @@ void resetUsbDevicePeripheral() {
 #elif CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
     REG_CLR_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_IO_MUX_RESET_DISABLE);
     REG_CLR_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_USB_RESET_DISABLE);
-    periph_ll_reset(PERIPH_USB_MODULE);
-    periph_ll_enable_clk_clear_rst(PERIPH_USB_MODULE);
+    PERIPH_RCC_ATOMIC() {
+        _usb_wrap_ll_enable_bus_clock(true);
+        _usb_wrap_ll_reset_register();
+    }
 #endif
 }
 
@@ -328,6 +330,28 @@ extern "C" int32_t tud_msc_scsi_cb(uint8_t lun, uint8_t const scsi_cmd[16], void
     }
 }
 
+#if defined(SDM_SD)
+namespace {
+// SDFS keeps its FatFs drive number protected. Reaching it lets a run of sectors be
+// read with one multi-block command (CMD18) instead of a command per sector.
+struct SdDrive : fs::SDFS {
+    static uint8_t pdrv() { return SDM.*(&SdDrive::_pdrv); }
+};
+} // namespace
+#endif
+
+static bool readSectors(uint8_t *dst, uint32_t sector, uint32_t count, uint32_t secSize) {
+#if defined(SDM_SD)
+    (void)secSize;
+    return disk_read(SdDrive::pdrv(), dst, sector, count) == RES_OK;
+#else
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!SDM.readRAW(dst + i * secSize, sector + i)) return false;
+    }
+    return true;
+#endif
+}
+
 // ---------------------------------------------------------------------------
 // Faster SD clock while exporting the card
 //
@@ -359,10 +383,13 @@ void probeSectors(uint32_t total, uint32_t out[kProbeSectors]) {
     for (uint32_t i = 1; i <= 8 && n < kProbeSectors; ++i) out[n++] = (uint32_t)(((uint64_t)total * i) / 9);
 }
 
-bool probeCrcs(const uint32_t sectors[kProbeSectors], uint32_t crcs[kProbeSectors]) {
-    uint8_t buf[512];
+// Two sectors per read: the host's READ10s are served with multi-block reads (CMD18),
+// which can fail at a clock where single-block reads still pass.
+bool probeCrcs(const uint32_t sectors[kProbeSectors], uint32_t crcs[kProbeSectors], uint32_t total) {
+    uint8_t buf[1024];
     for (size_t i = 0; i < kProbeSectors; ++i) {
-        if (!SDM.readRAW(buf, sectors[i])) return false;
+        const uint32_t s = std::min<uint32_t>(sectors[i], total - 2);
+        if (!readSectors(buf, s, 2, 512)) return false;
         crcs[i] = esp_rom_crc32_le(0, buf, sizeof(buf));
     }
     return true;
@@ -380,12 +407,12 @@ void raiseSdClockForMsc() {
 
     uint32_t sectors[kProbeSectors], reference[kProbeSectors], check[kProbeSectors];
     probeSectors(total, sectors);
-    if (!probeCrcs(sectors, reference)) return;
+    if (!probeCrcs(sectors, reference, total)) return;
 
     const uint32_t candidates[] = {MSC_SD_FREQ_HZ, MSC_SD_FREQ_HZ / 2};
     for (uint32_t hz : candidates) {
         if (hz <= kSdDefaultHz) continue;
-        if (mountSdAt(hz) && SDM.numSectors() == total && probeCrcs(sectors, check) &&
+        if (mountSdAt(hz) && SDM.numSectors() == total && probeCrcs(sectors, check, total) &&
             memcmp(reference, check, sizeof(reference)) == 0) {
             return;
         }
@@ -538,28 +565,6 @@ int32_t usbWriteCallback(uint32_t lba, uint32_t offset, uint8_t *buffer, uint32_
     }
 
     return bufsize;
-}
-
-#if defined(SDM_SD)
-namespace {
-// SDFS keeps its FatFs drive number protected. Reaching it lets a run of sectors be
-// read with one multi-block command (CMD18) instead of a command per sector.
-struct SdDrive : fs::SDFS {
-    static uint8_t pdrv() { return SDM.*(&SdDrive::_pdrv); }
-};
-} // namespace
-#endif
-
-static bool readSectors(uint8_t *dst, uint32_t sector, uint32_t count, uint32_t secSize) {
-#if defined(SDM_SD)
-    (void)secSize;
-    return disk_read(SdDrive::pdrv(), dst, sector, count) == RES_OK;
-#else
-    for (uint32_t i = 0; i < count; ++i) {
-        if (!SDM.readRAW(dst + i * secSize, sector + i)) return false;
-    }
-    return true;
-#endif
 }
 
 int32_t usbReadCallback(uint32_t lba, uint32_t offset, void *buffer, uint32_t bufsize) {

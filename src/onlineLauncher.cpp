@@ -1,5 +1,6 @@
 #include "onlineLauncher.h"
 #include "app_registry.h"
+#include "backup_manager.h"
 #include "display.h"
 #include "idf/idf_http_client.h"
 #include "idf/idf_update.h"
@@ -16,6 +17,7 @@
 #include "settings.h"
 #include "utils.h"
 #include <algorithm>
+#include <esp_heap_caps.h>
 #include <esp_ota_ops.h>
 #include <globals.h>
 
@@ -403,7 +405,18 @@ struct RawHttpUpdateContext {
     size_t written;
     bool appImage;
     bool started;
+    // When set, the image is downloaded here (PSRAM) and flashed only after the HTTP transfer ends:
+    // flash ops in the RX callback stall ESP-Hosted's SDIO RX path on P4 and the stream times out.
+    uint8_t *buffer;
+    int progHandler; // prog_handler to restore for the flash phase
 };
+
+// Tries to buffer the whole image in PSRAM; the download phase then shows "Downloading".
+void rawHttpUpdatePrepare(RawHttpUpdateContext &u) {
+    u.buffer = static_cast<uint8_t *>(heap_caps_malloc(u.expected, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    u.progHandler = prog_handler;
+    if (u.buffer) prog_handler = 2;
+}
 
 bool launcherRawUpdateHttpCb(const uint8_t *data, size_t len, void *ctx) {
     RawHttpUpdateContext *updateCtx = static_cast<RawHttpUpdateContext *>(ctx);
@@ -414,6 +427,15 @@ bool launcherRawUpdateHttpCb(const uint8_t *data, size_t len, void *ctx) {
         len -= skip;
         updateCtx->skipRemaining -= skip;
         if (len == 0) return true;
+    }
+    if (updateCtx->buffer) {
+        const size_t room = updateCtx->expected - updateCtx->written;
+        const size_t copyLen = len > room ? room : len;
+        if (updateCtx->written == 0) progressHandler(0, updateCtx->expected);
+        memcpy(updateCtx->buffer + updateCtx->written, data, copyLen);
+        updateCtx->written += copyLen;
+        progressHandler(updateCtx->written, updateCtx->expected);
+        return true;
     }
     if (!updateCtx->started) {
         if (!launcherRawUpdateBegin(
@@ -435,19 +457,43 @@ bool launcherRawUpdateHttpCb(const uint8_t *data, size_t len, void *ctx) {
     return true;
 }
 
+// Flashes a PSRAM-buffered download (if any) and closes the update. Frees the buffer.
+bool rawHttpUpdateFinish(RawHttpUpdateContext &u) {
+    bool ok = u.written == u.expected;
+    if (ok && u.buffer) {
+        prog_handler = u.progHandler;
+        progressHandler(0, u.expected);
+        ok = launcherRawUpdateBegin(u.address, u.partitionSize, u.expected, u.appImage);
+        for (size_t pos = 0; ok && pos < u.expected; pos += 4096) {
+            const size_t len = min<size_t>(4096, u.expected - pos);
+            ok = launcherRawUpdateWrite(u.buffer + pos, len) == len;
+            progressHandler(pos + len, u.expected);
+        }
+    }
+    free(u.buffer);
+    u.buffer = nullptr;
+    prog_handler = u.progHandler;
+    return ok && launcherRawUpdateEnd();
+}
+
 bool flashRawRangeFromHttp(
     const String &url, uint32_t sourceOffset, size_t imageSize, const LauncherPartitionEntry &target,
     bool appImage, const char *hwid = nullptr, String *errorOut = nullptr
 ) {
     pauseInputHandlerTask();
-    RawHttpUpdateContext update = {target.offset, target.size, sourceOffset, imageSize, 0, appImage, false};
+    RawHttpUpdateContext update = {
+        target.offset, target.size, sourceOffset, imageSize, 0, appImage, false, nullptr, 0
+    };
+    rawHttpUpdatePrepare(update);
     LauncherHttpResponse response;
     RAM_LOG("flashRawRangeFromHttp-stream");
+    launcherConsolePrintf(
+        "HTTP install %u bytes, %s\n", (unsigned)imageSize, update.buffer ? "PSRAM" : "stream"
+    );
     bool httpOk =
         launcherHttpGetStream(url.c_str(), launcherRawUpdateHttpCb, &update, &response, "HWID", hwid);
     bool complete = update.written == imageSize;
-    bool endOk = complete && launcherRawUpdateEnd();
-    bool ok = complete && endOk;
+    bool ok = rawHttpUpdateFinish(update);
     if (ok && !appImage) {
         String patchError;
         if (!launcherPatchReducedLittlefsSuperblocks(target, &patchError)) {
@@ -480,10 +526,12 @@ bool flashRawRangeFromHttp(
     return ok;
 }
 
+// `sourceFile` names the install in the app registry and backupData.json ("ota::/<file>");
+// empty uses the URL's file name.
 bool installFirmwareDynamic(
     const String &fileAddr, const String &file, uint32_t appSize, uint32_t appPartitionSize,
     uint32_t appOffset, bool nb, std::vector<LauncherInstallDataPartition> &dataPartitions,
-    const String &installedName
+    const String &installedName, const String &updateLabel = "", const String &sourceFile = ""
 ) {
     String error;
     LauncherPartitionTable table;
@@ -516,10 +564,21 @@ bool installFirmwareDynamic(
     }
     if (appPartitionSize == 0 || appPartitionSize < updateSize) appPartitionSize = updateSize;
 
-    String appLabel = launcherInstallNextAppLabel(table, file, installedName);
     LauncherPartitionEntry appEntry;
+    // "Update <app>": the app being replaced may come from another file (other appNum).
+    String oldAppNum = updateLabel.isEmpty() ? "" : launcherAppNumForLabel(updateLabel.c_str());
 
-    if (!launcherSelectInstallLayout(table, appPartitionSize, appLabel, dataPartitions, appEntry, error)) {
+    if (updateLabel.isEmpty() ? !launcherSelectInstallLayout(
+                                    table,
+                                    appPartitionSize,
+                                    launcherInstallNextAppLabel(table, file, installedName),
+                                    dataPartitions,
+                                    appEntry,
+                                    error
+                                )
+                              : !launcherSelectUpdateLayout(
+                                    table, appPartitionSize, updateLabel, dataPartitions, appEntry, error
+                                )) {
         displayError(error.length() ? error : "No install space");
         return false;
     }
@@ -527,6 +586,10 @@ bool installFirmwareDynamic(
     pauseInputHandlerTask();
     bool success = false;
     prog_handler = 0;
+    if (!updateLabel.isEmpty() && !launcherApplyUpdateLayoutMoves(table, appEntry, error)) {
+        displayError(error.length() ? error : "Move failed");
+        goto DONE;
+    }
     progressHandler(0, updateSize);
     {
         String appError;
@@ -577,12 +640,19 @@ bool installFirmwareDynamic(
             if (dp.subtype == 0x81) fatLabels.push_back(dp.label);
             else registeredSpiffsLabel = dp.label;
         }
+        String sourceName = sourceFile;
+        if (sourceName.isEmpty()) {
+            sourceName = file.substring(0, file.indexOf('?') >= 0 ? file.indexOf('?') : file.length());
+            sourceName = sourceName.substring(sourceName.lastIndexOf('/') + 1);
+        }
+        // Not an SD path: "ota::/" keeps it apart from SD installs of a file with the same name.
+        sourceName = "ota::/" + sourceName;
         launcherSaveInstalledAppMetadata(
-            table, appEntry, file, installedName, fatLabels, registeredSpiffsLabel
+            table, appEntry, sourceName, installedName, fatLabels, registeredSpiffsLabel
         );
-        // OTA (http) installs are not registered in backupData.json and are not
-        // backed up: the source is a URL, not an SD file, so there is nothing to
-        // tie a backup to when reinstalling.
+        launcherRegisterInstalledBackup(
+            sourceName, launcherInstallAppDisplayName(sourceName, installedName), oldAppNum, dataPartitions
+        );
     }
 
     saveIntoNVS();
@@ -858,9 +928,43 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
 
     String manifestName = detail["name"].as<String>();
     if (!manifestName.isEmpty()) installedName = manifestName;
+    // Same file name "Download->SD" saves, so OTA and SD installs of a release match each other.
+    String sourceFile = installedName;
+    String versionSuffix = " - " + version;
+    if (sourceFile.endsWith(versionSuffix)) sourceFile.remove(sourceFile.length() - versionSuffix.length());
+    sourceFile = replaceChars(sourceFile + "." + version.substring(0, 10)) + ".bin";
+
+    // "Update <app>" when an installed app came from a file with the same version-free name
+    // and the image fits in it, in free space next to it, or after compacting the flash.
+    String updateLabel;
+    {
+        String label = launcherInstallUpdateTarget(
+            launcherFindAppLabelForSource(sourceFile), appPartitionSize, dataPartitions
+        );
+        if (!label.isEmpty()) {
+            int choice = -1;
+            std::vector<Option> opts = {
+                {"New Install",                                             [&]() { choice = 0; }},
+                {"Update " + launcherAppDisplayNameForLabel(label.c_str()), [&]() { choice = 1; }},
+                {"Cancel",                                                  [&]() { choice = 2; }},
+            };
+            loopOptions(opts);
+            if (choice < 0 || choice == 2) return;
+            if (choice == 1) updateLabel = label;
+        }
+    }
 
     if (!installFirmwareDynamic(
-            fileAddr, file, appCopySize, appPartitionSize, appOffset, nb, dataPartitions, installedName
+            fileAddr,
+            file,
+            appCopySize,
+            appPartitionSize,
+            appOffset,
+            nb,
+            dataPartitions,
+            installedName,
+            updateLabel,
+            sourceFile
         )) {
         launcherDelayMs(2500);
     }
@@ -1539,11 +1643,14 @@ bool installFAT_OTA(String file, uint32_t offset, uint32_t size, const char *lab
         return false;
     }
 
-    RawHttpUpdateContext fatUpdate = {partition->address, partition->size, offset, size, 0, false, false};
+    RawHttpUpdateContext fatUpdate = {
+        partition->address, partition->size, offset, size, 0, false, false, nullptr, 0
+    };
+    rawHttpUpdatePrepare(fatUpdate);
     displayRedStripe("Installing FAT");
     pauseInputHandlerTask();
-    bool ok = launcherHttpGetStream(file.c_str(), launcherRawUpdateHttpCb, &fatUpdate) &&
-              fatUpdate.written == size && launcherRawUpdateEnd();
+    launcherHttpGetStream(file.c_str(), launcherRawUpdateHttpCb, &fatUpdate);
+    bool ok = rawHttpUpdateFinish(fatUpdate);
     resumeInputHandlerTask();
     if (ok) {
         String patchError;

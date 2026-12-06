@@ -7,6 +7,7 @@
 #include "nvs_helpers.h"
 #include "settings.h"
 #include "utils.h"
+#include <cctype>
 #include <cstring>
 #include <esp_flash.h>
 #include <esp_image_format.h>
@@ -117,6 +118,35 @@ bool saveAppNumForLabel(const char *label, const String &appNum) {
     return saveNvsString(dataKeyForLabel("n_", label).c_str(), appNum);
 }
 
+// "p_<label>": file name the app was installed from. NVS reads of longer values fail, so cap it.
+constexpr size_t kSourceFileMaxLen = 63;
+
+String loadSourceFileForLabel(const char *label) {
+    if (!label || !label[0]) return "";
+    return loadNvsString(dataKeyForLabel("p_", label).c_str(), kSourceFileMaxLen);
+}
+
+bool saveSourceFileForLabel(const char *label, const String &sourceFile) {
+    if (!label || !label[0]) return false;
+    return saveNvsString(dataKeyForLabel("p_", label).c_str(), sourceFile.substring(0, kSourceFileMaxLen));
+}
+
+// Release markers dropped from a file name stem: numbers that are part of a dotted version
+// ("1.2.3"), "v<digits>" and "rc"/"beta"/"alpha" with optional digits. Plain numbers stay, so
+// "UiFlow1" and "UiFlow2" keep different stems.
+bool isVersionToken(const String &token, bool dotted) {
+    size_t digitsFrom = 0;
+    if (token.startsWith("v")) digitsFrom = 1;
+    else if (token.startsWith("rc")) digitsFrom = 2;
+    else if (token.startsWith("beta")) digitsFrom = 4;
+    else if (token.startsWith("alpha")) digitsFrom = 5;
+    for (size_t i = digitsFrom; i < token.length(); ++i) {
+        if (!isdigit((unsigned char)token[i])) return false;
+    }
+    if (digitsFrom == 0) return dotted;          // plain number: only inside a dotted version
+    return digitsFrom > 1 || token.length() > 1; // a lone "v" is a word, not a version
+}
+
 bool confirmAppDelete(const String &title) {
     bool confirmed = false;
     std::vector<Option> confirmOptions = {
@@ -158,6 +188,7 @@ std::vector<LauncherAppMetadata> launcherLoadAppRegistry() {
         app.fatLabels = loadFatLabelsForLabel(entry.label);
         app.spiffsLabel = loadSpiffsLabelForLabel(entry.label);
         app.appNum = loadAppNumForLabel(entry.label);
+        app.sourceFile = loadSourceFileForLabel(entry.label);
         if (!app.name.isEmpty()) apps.push_back(app);
     }
     return apps;
@@ -177,7 +208,8 @@ bool launcherPruneAppRegistry(const LauncherPartitionTable &table) {
         const char *key = storedKey.c_str();
 
         bool remove = false;
-        const bool linkedKey = key[1] == '_' && (key[0] == 'f' || key[0] == 's' || key[0] == 'n');
+        const bool linkedKey =
+            key[1] == '_' && (key[0] == 'f' || key[0] == 's' || key[0] == 'n' || key[0] == 'p');
         if (linkedKey) {
             remove = true;
             for (const LauncherPartitionEntry &entry : table.entries) {
@@ -190,7 +222,8 @@ bool launcherPruneAppRegistry(const LauncherPartitionTable &table) {
                 }
             }
 
-            if (!remove && key[0] != 'n') {
+            // f_/s_ hold data partition labels: drop them once those partitions are gone.
+            if (!remove && (key[0] == 'f' || key[0] == 's')) {
                 String value = lnvs::getString(handle.raw(), key, key[0] == 's' ? 16 : 63);
                 if (value.isEmpty()) continue; // unreadable or gone: leave it alone
 
@@ -239,13 +272,15 @@ bool launcherSaveAppMetadata(const LauncherAppMetadata &app) {
     if (saved) saved = saveFatLabelsForLabel(app.label.c_str(), app.fatLabels);
     if (saved) saved = saveSpiffsLabelForLabel(app.label.c_str(), app.spiffsLabel);
     if (saved && !app.appNum.isEmpty()) saved = saveAppNumForLabel(app.label.c_str(), app.appNum);
+    if (saved) saved = saveSourceFileForLabel(app.label.c_str(), app.sourceFile);
     launcherConsolePrintf(
-        "App registry: save label=%s name=%s fat=%s spiffs=%s appNum=%s ok=%d\n",
+        "App registry: save label=%s name=%s fat=%s spiffs=%s appNum=%s source=%s ok=%d\n",
         app.label.c_str(),
         app.name.c_str(),
         encodeFatLabels(app.fatLabels).c_str(),
         app.spiffsLabel.c_str(),
         app.appNum.c_str(),
+        app.sourceFile.c_str(),
         saved
     );
     return saved;
@@ -258,7 +293,7 @@ bool launcherRemoveAppMetadata(const char *label) {
     if (!handle) return false;
 
     bool ok = lnvs::eraseKey(handle.raw(), label);
-    for (const char *prefix : {"f_", "s_", "n_"}) {
+    for (const char *prefix : {"f_", "s_", "n_", "p_"}) {
         if (!ok) break;
         ok = lnvs::eraseKey(handle.raw(), dataKeyForLabel(prefix, label).c_str());
     }
@@ -270,6 +305,8 @@ bool launcherRemoveAppMetadata(const char *label) {
 std::vector<String> launcherAppFatLabelsForLabel(const char *label) { return loadFatLabelsForLabel(label); }
 
 String launcherAppSpiffsLabelForLabel(const char *label) { return loadSpiffsLabelForLabel(label); }
+
+String launcherAppNumForLabel(const char *label) { return loadAppNumForLabel(label); }
 
 String launcherAppDisplayNameForLabel(const char *label) {
     if (!label) return "";
@@ -342,6 +379,48 @@ String launcherAppNameFromFile(const String &source) {
     fileName.trim();
     if (fileName.length() > 20) fileName = fileName.substring(0, 20);
     return fileName;
+}
+
+String launcherAppSourceStem(const String &fileName) {
+    String name = fileName;
+    int slash = name.lastIndexOf('/');
+    int backslash = name.lastIndexOf('\\');
+    int separator = slash > backslash ? slash : backslash;
+    if (separator >= 0) name = name.substring(separator + 1);
+    name.toLowerCase();
+    if (name.endsWith(".bin")) name.remove(name.length() - 4);
+
+    // Split on anything that isn't a letter or digit and join what isn't a version marker.
+    String stem;
+    const size_t len = name.length();
+    size_t i = 0;
+    while (i < len) {
+        if (!isalnum((unsigned char)name[i])) {
+            ++i;
+            continue;
+        }
+        size_t start = i;
+        while (i < len && isalnum((unsigned char)name[i])) ++i;
+        const bool dotted = (start > 0 && name[start - 1] == '.') || (i < len && name[i] == '.');
+        String token = name.substring(start, i);
+        if (!isVersionToken(token, dotted)) stem += token;
+    }
+    return stem;
+}
+
+String launcherFindAppLabelForSource(const String &sourceFile) {
+    String stem = launcherAppSourceStem(sourceFile);
+    if (stem.isEmpty()) return "";
+    LauncherPartitionTable table;
+    if (!launcherPartitionReadCurrent(table, nullptr)) return "";
+
+    for (const LauncherPartitionEntry &entry : table.entries) {
+        if (!isBootableOtaEntry(entry) || !launcherPartitionIsReplaceableApp(entry)) continue;
+        String source = loadSourceFileForLabel(entry.label);
+        if (source.isEmpty()) source = loadAppNameForLabel(entry.label);
+        if (launcherAppSourceStem(source) == stem) return String(entry.label);
+    }
+    return "";
 }
 
 std::vector<LauncherAppMetadata> launcherListInstalledApps() {
