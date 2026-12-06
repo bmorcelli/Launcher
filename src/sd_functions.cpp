@@ -19,7 +19,12 @@
 #include <esp_partition.h>
 #include <globals.h>
 #include <memory>
+#ifdef SDCARD_SPI_HOST
+// Boards whose display driver claims the default SPI host (HSPI) pick another one here.
+SPIClass sdcardSPI(SDCARD_SPI_HOST);
+#else
 SPIClass sdcardSPI;
+#endif
 String fileToCopy;
 String fileToUse;
 
