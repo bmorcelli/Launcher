@@ -178,7 +178,9 @@ void InputHandler(void) {
         bool keyPulse = false;
         keyStroke pendingKey;
 
-        if (kb_interrupt) {
+        // A key event can arrive while the ISR flag is being cleared.
+        // INT stays low while key events are queued.
+        if (kb_interrupt || launcherGpioRead(TCA8418_INT_PIN) == LOW) {
             // Drain the FIFO now. Processing one TCA8418 event per 200 ms made quick taps
             // pile up and replay later as delayed navigation.
             bool wokeScreen = false;
