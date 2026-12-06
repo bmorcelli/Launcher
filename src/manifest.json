@@ -2,6 +2,14 @@
     "M5Stack": [
         {
             "display": true,
+            "name": "Atom S3",
+            "description": "",
+            "link": "https://shop.m5stack.com/products/atoms3r-dev-kit?ref=Pirata",
+            "family": "ESP32-S3",
+            "id": "m5stack-atoms3r"
+        },
+        {
+            "display": true,
             "released_at": "2.0.0",
             "name": "Cardputer and Cardputer ADV",
             "description": "",
