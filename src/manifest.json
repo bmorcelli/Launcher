@@ -931,5 +931,15 @@
             "family": "ESP32-S3",
             "id": "heltec-lora32-expansion-v2"
         }
+    ],
+    "Espressif": [
+        {
+            "display": true,
+            "name": "ESP32-S31 Korvo-1",
+            "description": "",
+            "link": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp32-s31-korvo-1/user_guide.html",
+            "family": "ESP32-S31",
+            "id": "espressif-korvo"
+        }
     ]
 }
