@@ -3,7 +3,8 @@
 	url = https://github.com/bblanchon/ArduinoJson.git
 [submodule "Arduino_GFX"]
 	path = lib/Arduino_GFX
-	url = https://github.com/moononournation/Arduino_GFX.git
+	url = https://github.com/bmorcelli/Arduino_GFX.git
+	branch = korvo-1
 [submodule "SensorLib"]
 	path = lib/SensorLib
 	url = https://github.com/lewisxhe/SensorLib.git

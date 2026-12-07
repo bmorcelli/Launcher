@@ -227,11 +227,71 @@ struct TouchDrvST77922 {
     void reset() {}
 };
 static TouchDrvST77922 touch;
+
+#elif defined(TOUCH_CTRL_GT1151)
+#include <Wire.h>
+// GT1151 (espressif-korvo, ESP32-S3-LCD-EV-Board-SUB3). Same point registers
+// as GT911, but SensorLib's GT911 probe insists on product ID 911 (this one
+// reports "1158"), so the driver lives here. Layout (from Espressif's
+// esp_lcd_touch_gt1151):
+//   0x814E  status: bit 7 = sample ready, low nibble = touch count;
+//           write 0 to release the buffer
+//   0x814F  8-byte record per touch: id, x_l, x_h, y_l, y_h, size_l, size_h, rsvd
+// Coordinates are panel-native, so the host-side swap/mirror path applies.
+#define GT1151_ADDRESS 0x14
+#define GT1151_REG_PRODUCT_ID 0x8140
+#define GT1151_REG_STATUS 0x814E
+
+struct TouchDrvGT1151 {
+    TwoWire *wire = nullptr;
+    uint8_t addr = GT1151_ADDRESS;
+
+    bool readReg(uint16_t reg, uint8_t *buf, size_t len) {
+        wire->beginTransmission(addr);
+        wire->write((uint8_t)(reg >> 8));
+        wire->write((uint8_t)(reg & 0xFF));
+        if (wire->endTransmission(false) != 0) return false;
+        if (wire->requestFrom((uint8_t)addr, len) < len) return false;
+        for (size_t i = 0; i < len; ++i) buf[i] = (uint8_t)wire->read();
+        return true;
+    }
+
+    void clearStatus() {
+        wire->beginTransmission(addr);
+        wire->write((uint8_t)(GT1151_REG_STATUS >> 8));
+        wire->write((uint8_t)(GT1151_REG_STATUS & 0xFF));
+        wire->write(0);
+        wire->endTransmission();
+    }
+
+    bool getPoint(int16_t *x, int16_t *y, uint8_t) {
+        uint8_t b[9];
+        if (!readReg(GT1151_REG_STATUS, b, 1)) return false;
+        // Bit 7 = a fresh sample is waiting; otherwise count/record are stale.
+        // The chip republishes a tap's last frame once after the clear, so
+        // callers should poll every cycle and debounce (see espressif-korvo).
+        if (!(b[0] & 0x80)) return false;
+        const uint8_t n = b[0] & 0x0F;
+        if (n == 0 || n > 10) {
+            if (b[0]) clearStatus();
+            return false;
+        }
+        const bool ok = readReg(GT1151_REG_STATUS, b, sizeof(b));
+        clearStatus();
+        if (!ok) return false;
+        *x = (int16_t)(b[2] | (b[3] << 8));
+        *y = (int16_t)(b[4] | (b[5] << 8));
+        return true;
+    }
+
+    void reset() {}
+};
+static TouchDrvGT1151 touch;
 #endif
 
 #if defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) || defined(TOUCH_CTRL_FT6X36) ||                 \
     defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_HI8561) || defined(TOUCH_CTRL_AXS5106L) ||              \
-    defined(TOUCH_CTRL_ST77922)
+    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
 #include <Wire.h>
 static TwoWire &wireFor(const DeviceTouch &cfg) {
     return cfg.i2c_bus ? *static_cast<TwoWire *>(cfg.i2c_bus) : Wire;
@@ -375,6 +435,23 @@ bool hal_touch_init(const DeviceTouch &cfg, uint8_t i2c_addr, bool xpt_shared_sp
         );
         return true;
     }
+#elif defined(TOUCH_CTRL_GT1151)
+    (void)xpt_shared_spi;
+    if (cfg.pin_sda >= 0 && cfg.pin_scl >= 0) wireFor(cfg).begin(cfg.pin_sda, cfg.pin_scl);
+    touchResetPulse(cfg);
+    touch.wire = &wireFor(cfg);
+    // RST/INT may not be routed, so the strap address is unknown: try the
+    // board's, then both Goodix defaults.
+    const uint8_t addrs[] = {i2c_addr, GT1151_ADDRESS, 0x5D};
+    for (uint8_t a : addrs) {
+        uint8_t id[4];
+        touch.addr = a;
+        if (touch.readReg(GT1151_REG_PRODUCT_ID, id, sizeof(id))) {
+            launcherConsolePrintf("[GT1151] id %.4s at 0x%02X\n", (const char *)id, a);
+            return true;
+        }
+    }
+    return false;
 #else
     (void)cfg;
     (void)i2c_addr;
@@ -386,7 +463,7 @@ bool hal_touch_init(const DeviceTouch &cfg, uint8_t i2c_addr, bool xpt_shared_sp
 bool hal_touch_read(const DeviceTouch &cfg, LTouchPoint &out) {
 #if defined(TOUCH_CTRL_XPT2046) || defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) ||                \
     defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_HI8561) ||                \
-    defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922)
+    defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
     uint8_t r = rotation & 0x03;
     int16_t screenW, screenH;
     panelSize(screenW, screenH);
@@ -400,12 +477,13 @@ bool hal_touch_read(const DeviceTouch &cfg, LTouchPoint &out) {
     if (!touch.touched()) return false;
     auto p = touch.getPointScaled();
     int16_t x = p.x, y = p.y;
-#elif defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922)
+#elif defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922) ||           \
+    defined(TOUCH_CTRL_GT1151)
     int16_t x = 0, y = 0;
     if (!touch.getPoint(&x, &y, 1)) return false;
 #endif
 #if defined(TOUCH_CTRL_XPT2046) || defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_AXS5106L) ||             \
-    defined(TOUCH_CTRL_ST77922)
+    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
     if (cfg.SwapXY[r]) {
         int16_t t = x;
         x = y;
@@ -460,7 +538,7 @@ bool hal_touch_read_raw(LTouchPoint &out) {
     return true;
 #elif defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) || defined(TOUCH_CTRL_FT6X36) ||               \
     defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_HI8561) || defined(TOUCH_CTRL_AXS5106L) ||              \
-    defined(TOUCH_CTRL_ST77922)
+    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
     int16_t x = 0, y = 0;
     if (!touch.getPoint(&x, &y, 1)) return false;
     out.x = x;

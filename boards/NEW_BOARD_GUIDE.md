@@ -38,7 +38,7 @@ becomes `[env:<new-env>]` in your copy's `platformio.ini`; the folder name
 and the `[env:...]` name must match.
 
 `boards/_jsonfiles/` has one generic PlatformIO board JSON per MCU
-(`esp32`, `esp32s2`, `esp32s3`, `esp32c3`, `esp32c5`, `esp32c6`, `esp32p4`,
+(`esp32`, `esp32s2`, `esp32s3`, `esp32s31`, `esp32c3`, `esp32c5`, `esp32c6`, `esp32p4`,
 `esp32p4_es`). Pick the one matching your chip as `board = ...` and
 override anything that differs (flash size, PSRAM memory type, upload
 speed) directly in your `platformio.ini`, same as the template shows.

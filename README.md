@@ -107,6 +107,7 @@ Things that need to be done in future updates
      * [x] **Fix:** issue that cause Wifi password corruption, thanks to @fermintm
      * [x] **Fix:** issue that causes SeeedStudio ReTerminal Sticky to no get back to Launcher, thanks to @Fede-26
      * [x] Port to [M5Stack AtomS3](https://shop.m5stack.com/products/atoms3r-dev-kit?variant=45605332615425&ref=Pirata)
+     * [x] Port to [Espressif ESP32-S31 Korvo-1](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp32-s31-korvo-1/user_guide.html)
      * [x] Port to [Waveshare ESP32-P4-WIFI5 5inch display](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-5.htm?aff_id=179888) thanks to @fermintm
      * [x] Port to [Waveshare ESP32-C3 LCD 1.47"](https://www.waveshare.com/esp32-c3-lcd-1.47.htm?aff_id=179888), thanks to @ApexDevelopment
      * [x] Port to [Waveshare ESP32-C6 Touch LCD 2.8"](https://www.waveshare.com/esp32-c6-touch-lcd-2.8.htm?aff_id=179888), thanks to @ApexDevelopment
