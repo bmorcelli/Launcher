@@ -173,6 +173,7 @@ const ESP_CHIP_FAMILY: Record<string, string> = {
   c6: "ESP32-C6",
   h2: "ESP32-H2",
   p4: "ESP32-P4",
+  s31: "ESP32-S31",
 };
 
 const BOOTLOADER_OFFSET: Record<string, number> = {
@@ -184,6 +185,7 @@ const BOOTLOADER_OFFSET: Record<string, number> = {
   h2: 0x0,
   c5: 0x2000,
   p4: 0x2000,
+  s31: 0x2000,
 };
 
 const ESP_ENV_NAME: Record<string, string> = {
@@ -195,6 +197,7 @@ const ESP_ENV_NAME: Record<string, string> = {
   c6: "esp32c6",
   h2: "esp32h2",
   p4: "esp32p4",
+  s31: "esp32s31",
 };
 
 type FlashPart = { url: string; address: number };

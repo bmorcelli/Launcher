@@ -119,6 +119,7 @@ const ESP_CHIP_FAMILY = {
     c6: "ESP32-C6",
     h2: "ESP32-H2",
     p4: "ESP32-P4",
+    s31: "ESP32-S31",
 };
 const BOOTLOADER_OFFSET = {
     "32": 0x1000,
@@ -129,6 +130,7 @@ const BOOTLOADER_OFFSET = {
     h2: 0x0,
     c5: 0x2000,
     p4: 0x2000,
+    s31: 0x2000,
 };
 const ESP_ENV_NAME = {
     "32": "esp32",
@@ -139,6 +141,7 @@ const ESP_ENV_NAME = {
     c6: "esp32c6",
     h2: "esp32h2",
     p4: "esp32p4",
+    s31: "esp32s31",
 };
 const CATALOG_FLASH_STYLE_ID = "catalog-flash-dialog-style";
 const ensureCatalogFlashStyles = () => {
