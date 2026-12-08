@@ -100,8 +100,8 @@ Things that need to be done in future updates
 * [ ] Move to ESP-IDF Platform
 
 ## Latest Changelog
-* 3.1.0 (WIP):
-     * [x] Moving to pioarduino 4.0 based framework (ESP-IDF 6.1.1)
+* 3.1.0:
+     * [x] Moved to pioarduino 4.0 based framework (ESP-IDF 6.1.1)
      * [x] **NEW:** Now, when installing a fiwmare, Launcher checks (by the filename) if there is a simillar firmware installed, that migh be a different version, and shows an option to Update this slot, updating all the backup entries to this newer file version, not creating a second entry on the flash memory.
      * [x] **Fix:** Improve SD Card compatibility, bringing back Cards that used to work on previous versions of Launcher and stopped working after move to IDF 5.x based frameworks, special thanks to @Scrayil for pointing the solution
      * [x] **Fix:** issue that cause Wifi password corruption, thanks to @fermintm

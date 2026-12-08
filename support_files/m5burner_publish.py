@@ -54,6 +54,7 @@ FIRMWARE_MAP = {
     "1897200000000002608": "Launcher-m5stack-sticks3.bin",
     "1897200000000001205": "Launcher-arduino-nesso-n1.bin",
     "1897200000000002556": "Launcher-m5stack-dinmeter.bin",
+    "2130355046738460673": "Launcher-m5stack-atoms3r.bin",
 }
 
 
