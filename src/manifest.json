@@ -133,6 +133,14 @@
         },
         {
             "display": true,
+            "name": "PaperDIY",
+            "description": "M5Stack PaperDIY (K159 / K159-B)",
+            "link": "https://docs.m5stack.com/en/products/sku/K159-B",
+            "family": "ESP32-S3",
+            "id": "m5stack-paper-diy"
+        },
+        {
+            "display": true,
             "released_at": "2.6.6",
             "name": "StickS3",
             "description": "",
@@ -688,6 +696,30 @@
             "link": "",
             "family": "ESP32",
             "id": "xueersi-xiaomiao"
+        },
+        {
+            "display": true,
+            "name": "Accretion Phone",
+            "description": "ESP32-S3 with ILI9341 display and XPT2046 touch",
+            "link": "https://github.com/bmorcelli/Launcher",
+            "family": "ESP32-S3",
+            "id": "accretion-phone"
+        },
+        {
+            "display": true,
+            "name": "RenPhone Accretion",
+            "description": "RenPhone Accretion board",
+            "link": "https://github.com/bmorcelli/Launcher",
+            "family": "ESP32-S3",
+            "id": "renphone-accretion"
+        },
+        {
+            "display": true,
+            "name": "ESP32-S3 ILI9341 XPT2046",
+            "description": "ESP32-S3 with ILI9341 display and XPT2046 touch controller",
+            "link": "https://github.com/bmorcelli/Launcher",
+            "family": "ESP32-S3",
+            "id": "esp32s3-ili9341-xpt2046"
         }
     ],
     "Elecrow": [
