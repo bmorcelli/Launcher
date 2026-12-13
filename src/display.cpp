@@ -24,6 +24,12 @@ tft_display *tft = new tft_display();
 ** Description:   Scroll large texts into screen
 ***************************************************************************************/
 void displayScrollingText(const String &text, Opt_Coord &coord) {
+#if defined(E_PAPER_NO_TEXT_SCROLL)
+    // Each scroll step is a panel refresh on e-paper; labels are already cut to the row.
+    (void)text;
+    (void)coord;
+    return;
+#endif
     int len = text.length();
     static String displayText = "";
     static int i = 0;
