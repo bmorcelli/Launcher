@@ -41,7 +41,11 @@ bool c6Responds() {
         return false;
     }
     bool present = false;
-    if (sdmmc_host_set_card_clk(slot, 400) == ESP_OK) {
+    // IDF 6.1 initializes the slot at 400 kHz on its first transaction.
+    // Setting the rate early marks the clock ready before it has a source.
+    // Check the negotiated divider without skipping that initialization.
+    int probeKhz = 0;
+    if (sdmmc_host_get_real_freq(slot, &probeKhz) == ESP_OK && probeKhz > 0 && probeKhz <= 400) {
         for (int attempt = 0; attempt < 4 && !present; ++attempt) {
             if (attempt) launcherDelayMs(250);
             sdmmc_command_t idle = {};
