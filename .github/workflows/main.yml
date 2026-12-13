@@ -141,8 +141,8 @@
             - { env: "elecrow-esp32p4-7in"        }
             - { env: "elecrow-esp32s3-5in"        }
             - { env: "elecrow-thinknode-m9"       }
+            - { env: "espressif-esp-mosaico-v12"  }
             - { env: "espressif-korvo"            }
-            # - { env: "espressif-esp-mosaico-v12" }
             - { env: "waveshare-esp32-c3-lcd-147" }
             - { env: "waveshare-esp32-s3-lcd-147" }
             - { env: "waveshare-esp32-c5-lcd-147" }

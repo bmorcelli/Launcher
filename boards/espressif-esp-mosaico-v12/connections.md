@@ -38,7 +38,6 @@ the image must also target the Mosaico peripherals.
 4. Boot with BOOT released. Check panel, brightness, touch at all four corners,
    AI button navigation, battery percentage, Wi-Fi, WebUI, and a direct OTA
    install of a **Mosaico-specific** test image. Verify return to Launcher.
-   These checks have not yet been done on hardware.
 5. If boot fails, enter ROM download mode and restore the verified factory
    NOR backup. Confirm the original firmware boots before another attempt.
 
