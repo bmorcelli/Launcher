@@ -777,6 +777,13 @@ String generalKeyboard(
                         LongPress = false;
                         check(NextPress);
                         LongPressTmp = now;
+#if defined(E_PAPER_DISPLAY)
+                        // The redraw that follows outlasts 300 ms on e-paper, so the test above
+                        // would pass again on every loop and walk the cursor left on its own,
+                        // with every other key lost to resetGlobals() after each redraw. One
+                        // step per hold here; the next one needs the key pressed again.
+                        longNextPress = 0;
+#endif
                     } else if (!NextPress) {
                         if (longNextPress != 2) x++; // Short press action
                         longNextPress = 0;
@@ -806,6 +813,9 @@ String generalKeyboard(
                         LongPress = false;
                         check(PrevPress);
                         LongPressTmp = now;
+#if defined(E_PAPER_DISPLAY)
+                        longPrevPress = 0; // one step per hold, see the Next key above
+#endif
                     } else if (!PrevPress) {
                         if (longPrevPress != 2) y++; // Short press action
                         longPrevPress = 0;
