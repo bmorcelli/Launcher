@@ -24,6 +24,9 @@
 #include "hal/usb_wrap_ll.h"
 #include "soc/rtc_cntl_reg.h"
 #include "soc/usb_wrap_struct.h"
+#if CONFIG_IDF_TARGET_ESP32S3
+#include "hal/usb_serial_jtag_ll.h"
+#endif
 #endif
 
 bool MassStorage::shouldStop = false;
@@ -172,6 +175,17 @@ void restoreUsbSerial() {
     usb_serial_jtag_ll_phy_set_defaults();
     LP_SYS.usb_ctrl.sw_hw_usb_phy_sel = 1;
     LP_SYS.usb_ctrl.sw_usb_phy_sel = 0; // USB_SERIAL_JTAG -> FSLS PHY0 (Tab5 USB-C)
+    usb_serial_jtag_ll_phy_enable_pad(true);
+    vTaskDelay(pdMS_TO_TICKS(50));
+#elif CONFIG_IDF_TARGET_ESP32S3
+    // usb_new_phy() muxed the internal PHY over to USB_WRAP and usb_del_phy() leaves it
+    // there, so USB_SERIAL_JTAG (the console) stayed cut off until a reset. Start it from a
+    // clean state and mux the PHY back to it; the host then sees the console attach again.
+    PERIPH_RCC_ATOMIC() {
+        usb_serial_jtag_ll_enable_bus_clock(true);
+        usb_serial_jtag_ll_reset_register();
+    }
+    usb_serial_jtag_ll_phy_enable_external(false); // internal PHY -> USB_SERIAL_JTAG
     usb_serial_jtag_ll_phy_enable_pad(true);
     vTaskDelay(pdMS_TO_TICKS(50));
 #endif
