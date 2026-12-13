@@ -1372,7 +1372,7 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
                 LongPressTmp = launcherMillis();
             }
             if (LongPress && launcherMillis() - LongPressTmp < 700) {
-                if (!PrevPress) {
+                if (!launcherKeyHeld(PrevPress)) {
                     AnyKeyPress = false;
                     if (index == 0) index = options.size() - 1;
                     else if (index > 0) index--;
