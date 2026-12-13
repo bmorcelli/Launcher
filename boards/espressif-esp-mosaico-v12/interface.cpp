@@ -73,8 +73,14 @@ bool isCharging() { return hal_gauge_is_charging(); }
 void InputHandler() {
     hal_buttons_poll_1(buttonCfg);
     if (touchReady) {
+        // A held contact spans multiple polls. Deliver it once so a tap
+        // cannot select a tile, open it and activate the row underneath.
+        // The animated boot screen requests repeated input with LongPress.
+        static bool contact = false;
         LTouchPoint point;
-        if (hal_touch_read(touchCfg(), point)) hal_touch_apply(point);
+        const bool down = hal_touch_read(touchCfg(), point);
+        if (down && (!contact || LongPress)) hal_touch_apply(point);
+        contact = down;
     }
 }
 

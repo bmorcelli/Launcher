@@ -46,7 +46,11 @@ new_end = """#if defined(ESP_MOSAICO_V12)
     DELAY, 10};
 #endif"""
 for old, new in ((old_delay, new_delay), (old_page, new_page), (old_end, new_end)):
-    if old not in content and new not in content:
+    # Each replacement retains the original line for other boards. Replacing
+    # that line again would duplicate the power commands on every rebuild.
+    if new in content:
+        continue
+    if content.count(old) != 1:
         raise RuntimeError(f"Arduino_GFX CO5300 init table changed: {old}")
     content = content.replace(old, new)
 if content != panel.read_text(encoding="utf-8"):

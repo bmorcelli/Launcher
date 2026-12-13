@@ -1073,9 +1073,10 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
                     drawH = h;
                 }
             }
-            // Clear residue from previous selected state: top-left (button) and bottom-right (shadow)
-            tft->fillRect(x, y, 4, 4, BGCOLOR);
-            tft->fillRect(x + w - 4, y + h - 4, 4, 4, BGCOLOR);
+            // Cover the full six-pixel selection offset at both corners.
+            // The rounded outlines below leave gaps in the fifth and sixth pixels.
+            tft->fillRect(x, y, 6, 6, BGCOLOR);
+            tft->fillRect(x + w - 6, y + h - 6, 6, 6, BGCOLOR);
             // Non-selected item
             tft->drawRoundRect(drawX, drawY, drawW, drawH, 5, BGCOLOR);
             tft->drawRoundRect(drawX + 1, drawY + 1, drawW - 2, drawH - 2, 5, BGCOLOR);
