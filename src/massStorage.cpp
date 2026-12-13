@@ -659,8 +659,11 @@ bool usbStartStopCallback(uint8_t power_condition, bool start, bool load_eject) 
 void drawUSBStickIcon(bool plugged) {
     MassStorage::displayMessage("");
 
+    // The icon is drawn for a 240x135 landscape screen. An odd rotation is landscape on most
+    // panels but portrait on those that are landscape natively (800x480 e-paper, for one),
+    // where scaling by the height made the icon wider than the screen.
     float scale;
-    if (rotation & 0b01) scale = float((float)tftHeight / (float)135);
+    if ((rotation & 0b01) && tftWidth >= tftHeight) scale = float((float)tftHeight / (float)135);
     else scale = float((float)tftWidth / (float)240);
 
     int iconW = scale * 120;
