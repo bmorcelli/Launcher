@@ -3,8 +3,8 @@
 #include "backup_manager.h"
 #include "display.h"
 #include "idf/idf_http_client.h"
+#include "idf/idf_network.h"
 #include "idf/idf_update.h"
-#include "idf/idf_wifi.h"
 #include "idf/launcher_platform.h"
 #include "install_shared.h"
 #include "littlefs_patch.h"
@@ -59,7 +59,7 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
             if (!found) {
                 if (setWifiCredential(ssid, pwd)) {
                     found = true;
-                    launcherConsolePrintf("wifiConnect: ssid->%s, pwd->%s\n", ssid.c_str(), pwd.c_str());
+                    launcherConsolePrintf("wifiConnect: saved %s\n", ssid.c_str());
                     saveConfigs();
                 } else {
                     launcherConsolePrintln("wifiConnect: failed to store new WiFi entry");
@@ -112,7 +112,10 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
         vTaskDelay(50 / portTICK_PERIOD_MS);
 #endif
         RAM_LOG("before-wifi-start-ap");
-        launcherWifiStartAp("Launcher", "", 6, 4);
+        if (!launcherWifiStartAp("Launcher", "", 6, 4)) {
+            displayError("AP start failed");
+            return false;
+        }
         vTaskDelay(250 / portTICK_PERIOD_MS);
         launcherConsolePrintf("IP: %s\n", launcherWifiApIp().c_str());
     }
@@ -161,6 +164,10 @@ bool connectWifi() {
 
 bool ensureWifiConnected(const String &ssid, int encryptation, bool isAP) {
     RAM_LOG("ensureWifiConnected-start");
+#if defined(M5STACK_COREP4X)
+    if (!isAP && ssid.isEmpty()) return p4xChooseNetwork(false) != P4xLink::Offline;
+    if (!p4xEnableWifi()) return false;
+#endif
     if (launcherWifiIsConnected() && !isAP) return true;
     if (isAP) return wifiConnect(ssid, encryptation, true);
     if (!ssid.isEmpty()) return wifiConnect(ssid, encryptation, false);
@@ -172,10 +179,12 @@ bool ensureWifiConnected(const String &ssid, int encryptation, bool isAP) {
 ***************************************************************************************/
 void ota_function() {
 #ifndef DISABLE_OTA
+#if !defined(M5STACK_COREP4X)
     if (!hostedWifiAvailable) {
         displayError("ESP-Hosted unavailable: no WiFi", true);
         return;
     }
+#endif
     RAM_LOG("ota-start");
     bool fav = false;
     bool upd = false;
@@ -541,7 +550,7 @@ bool installFirmwareDynamic(
     }
 
     size_t updateSize = appSize;
-    String hwid = String(launcherWifiMac().c_str());
+    String hwid = String(launcherNetworkMac().c_str());
     if (updateSize == 0) {
         size_t remoteSize = 0;
         if (!getRemoteFileSize(fileAddr, remoteSize, hwid.c_str())) {
@@ -675,8 +684,8 @@ DONE:
 bool getInfo(
     const String &serverUrl, JsonDocument &_doc, JsonDocument *filter = nullptr, int *outStatus = nullptr
 ) {
-    if (!launcherWifiIsConnected()) {
-        displayError("WiFi not connected");
+    if (!launcherNetworkReady()) {
+        displayError("Network offline");
         return false;
     }
 
@@ -741,8 +750,8 @@ bool getInfo(
 
         // The connection may have dropped mid-flow; abort early instead of burning
         // the remaining attempts (each can block up to the HTTP timeout).
-        if (!launcherWifiIsConnected()) {
-            displayError("WiFi lost during fetch");
+        if (!launcherNetworkReady()) {
+            displayError("Network disconnected");
             resumeInputHandlerTask();
             return false;
         }
@@ -1259,7 +1268,7 @@ static bool mergeSourceIntoFile(
         LauncherHttpResponse resp;
         MergedDownloadContext ctx = {&file, &pos, 0, 0, 0, &resp, captureBuf, captureStart, captureLen};
         bool ok = launcherHttpGetStream(
-            activeUrl.c_str(), mergedDownloadCb, &ctx, &resp, "HWID", launcherWifiMac().c_str()
+            activeUrl.c_str(), mergedDownloadCb, &ctx, &resp, "HWID", launcherNetworkMac().c_str()
         );
         file.flush();
 
@@ -1471,7 +1480,7 @@ retry:
     pauseInputHandlerTask();
     RAM_LOG("downloadFirmware-before-httpGetStream");
     FileDownloadContext download = {&file, 0, 0, 0, &response};
-    String hwid = launcherWifiMac().c_str();
+    String hwid = launcherNetworkMac().c_str();
     bool ok =
         launcherHttpGetStream(fileAddr.c_str(), fileDownloadCb, &download, &response, "HWID", hwid.c_str());
     launcherConsolePrintf(
