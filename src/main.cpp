@@ -440,6 +440,9 @@ void setup() {
                 goto Launcher;
             }
 #endif
+            // The boot screen reads the keys' live level (LongPress). In the app picker below, a
+            // set LongPress means Prev is being held, so the list would move or leave on its own.
+            LongPress = false;
             launcherBootInstalledAppOrShowMenu();
             goto Launcher;
         }
