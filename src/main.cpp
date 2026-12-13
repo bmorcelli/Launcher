@@ -557,11 +557,10 @@ void loop() {
                 saveConfigs();
                 first_loop = 1;
             }
-            drawMainMenu(menuItems, index, first_loop);
+            drawMainMenu(menuItems, index, first_loop); // flushes the frame itself
             redraw = false;
             LongPress = false;
             returnToMenu = false;
-            tft->display(false);
             if (first_loop) {
                 first_loop = false;
                 launcherDelayMs(350);
