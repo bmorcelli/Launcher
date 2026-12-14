@@ -158,7 +158,8 @@ void _setup_gpio() {
     // and it controls display backlight.
     launcherGpioWrite(BOARD_6609_EN, LOW);
     launcherGpioWrite(BOARD_LORA_EN, HIGH);
-    launcherGpioWrite(BOARD_GPS_EN, HIGH);
+    // We don't need GPS, keep it powered off.
+    launcherGpioWrite(BOARD_GPS_EN, LOW);
     launcherGpioWrite(BOARD_A7682E_PWRKEY, HIGH);
 
     // Same bus the e-paper hangs off; the pins are the board's TFT_* flags.
