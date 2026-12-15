@@ -1889,14 +1889,17 @@ bool webPartitionDiscard(String &error) {
     return true;
 }
 
-// Headless equivalent of dumpPartition() for data partitions that aren't linked to any
-// installed app (no appNum to file the backup under in backupData.json).
+// Headless equivalent of dumpPartition() for partitions that aren't linked to an
+// installed app (no appNum to file the backup under in backupData.json), including
+// standalone APP partition backups.
 String webBackupPartitionRaw(const LauncherPartitionEntry &entry) {
     if (!setupSdCard()) return "";
     if (!SDM.exists("/bkp")) SDM.mkdir("/bkp");
 
+    const esp_partition_type_t partitionType =
+        entry.type == 0x00 ? ESP_PARTITION_TYPE_APP : ESP_PARTITION_TYPE_DATA;
     const esp_partition_t *partition =
-        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, entry.label);
+        esp_partition_find_first(partitionType, ESP_PARTITION_SUBTYPE_ANY, entry.label);
     if (!partition) return "";
 
     String base = String("/bkp/") + entry.label;

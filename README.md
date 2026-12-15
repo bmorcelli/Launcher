@@ -77,7 +77,7 @@ For the [Heltec WiFi LoRa 32 Expansion Kit V2](boards/heltec-lora32-expansion-v2
 - Create partitions
 - Delete partitions
 - Format partitions
-- Back up data partitions (SPIFFS or FAT)
+- Back up data partitions (SPIFFS or FAT) and APP partitions (firmware slots)
 - Restore data partitions (SPIFFS or FAT)
 - Resize partitions
 </details>
