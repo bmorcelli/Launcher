@@ -13,6 +13,7 @@ void launcherInputLock();
 void launcherInputUnlock();
 
 bool launcherSelectHeld();
+bool launcherKeyHeld(volatile bool &flag);
 
 void __attribute__((weak)) powerOff();
 

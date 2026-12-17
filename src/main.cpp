@@ -440,6 +440,9 @@ void setup() {
                 goto Launcher;
             }
 #endif
+            // The boot screen reads the keys' live level (LongPress). In the app picker below, a
+            // set LongPress means Prev is being held, so the list would move or leave on its own.
+            LongPress = false;
             launcherBootInstalledAppOrShowMenu();
             goto Launcher;
         }
@@ -562,11 +565,10 @@ void loop() {
                 saveConfigs();
                 first_loop = 1;
             }
-            drawMainMenu(menuItems, index, first_loop);
+            drawMainMenu(menuItems, index, first_loop); // flushes the frame itself
             redraw = false;
             LongPress = false;
             returnToMenu = false;
-            tft->display(false);
             if (first_loop) {
                 first_loop = false;
                 launcherDelayMs(350);
