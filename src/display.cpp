@@ -448,7 +448,7 @@ void displayCurrentVersion(
 ** Function name: displayRedStripe
 ** Description:   Display Red Stripe with information
 ***************************************************************************************/
-void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor, bool keepAwake) {
+void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor, bool keepAwake, int yPos) {
     // save tft settings before showing the stripe
     int _size = tft->getTextSize();
     int _x = tft->getCursorX();
@@ -522,7 +522,7 @@ void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor, bo
     int rectH = static_cast<int>(lines.size()) * lineHeight + 2 * paddingY;
     int maxRectH = tftHeight > 20 ? tftHeight - 20 : tftHeight;
     if (rectH > maxRectH) rectH = maxRectH;
-    int rectY = tftHeight / 2 - rectH / 2;
+    int rectY = yPos >= 0 ? yPos : tftHeight / 2 - rectH / 2;
     if (rectY < 0) rectY = 0;
 
     tft->fillRoundRect(rectX, rectY, rectW, rectH, 7, bgcolor);

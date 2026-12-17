@@ -81,7 +81,7 @@ uint16_t getComplementaryColor(uint16_t color);
 // the screen to go dark anyway — see chargeMode().
 void displayRedStripe(
     const String &text, uint16_t fgcolor = getComplementaryColor(BGCOLOR), uint16_t bgcolor = ALCOLOR,
-    bool keepAwake = true
+    bool keepAwake = true, int yPos = -1
 );
 
 void displayMsg(String txt, bool waitKeyPress = false); // Red Stripe + wait/delay

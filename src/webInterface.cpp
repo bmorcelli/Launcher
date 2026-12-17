@@ -1892,7 +1892,7 @@ bool webPartitionDiscard(String &error) {
 // Headless equivalent of dumpPartition() for partitions that aren't linked to an
 // installed app (no appNum to file the backup under in backupData.json), including
 // standalone APP partition backups.
-String webBackupPartitionRaw(const LauncherPartitionEntry &entry) {
+String webBackupPartitionRaw(const LauncherPartitionEntry &entry, bool overwrite) {
     if (!setupSdCard()) return "";
     if (!SDM.exists("/bkp")) SDM.mkdir("/bkp");
 
@@ -1904,10 +1904,12 @@ String webBackupPartitionRaw(const LauncherPartitionEntry &entry) {
 
     String base = String("/bkp/") + entry.label;
     String output = base + ".bin";
-    int suffix = 0;
-    while (SDM.exists(output)) {
-        suffix++;
-        output = base + String(suffix) + ".bin";
+    if (entry.type != 0x00 || !overwrite) {
+        int suffix = 0;
+        while (SDM.exists(output)) {
+            suffix++;
+            output = base + String(suffix) + ".bin";
+        }
     }
 
     File outFile = SDM.open(output, FILE_WRITE, true);
@@ -1954,7 +1956,7 @@ bool webPartitionBackup(WebParamMap &params, String &error, String &outPath) {
             error = "Partition not found";
             return false;
         }
-        outPath = webBackupPartitionRaw(*entry);
+        outPath = webBackupPartitionRaw(*entry, params.get("overwrite") == "1");
     }
     if (outPath.isEmpty()) {
         error = "Backup failed";
