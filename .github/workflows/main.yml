@@ -152,6 +152,7 @@
             - { env: "waveshare-esp32-p4-wifi6-touch-lcd-5" }
             - { env: "waveshare-esp32-s3-touch-amoled-206"}
             - { env: "waveshare-esp32-s3-touch-amoled-216"}
+            - { env: "waveshare-esp32-s31-touch-lcd-43c" }
             - { env: "ES3C28P"                    }
             - { env: "ES3C40P"                    }
             - { env: "xteink-x3-x4"               }
