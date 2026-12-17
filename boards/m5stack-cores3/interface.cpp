@@ -3,7 +3,17 @@
 #include <M5Unified.h>
 #include <interface.h>
 
-void _setup_gpio() { M5.begin(); }
+void _setup_gpio() {
+    M5.begin();
+    // StackChan: CoreS3 + ST25R3916 NFC (I2C 0x50) on the internal bus.
+    if (M5.In_I2C.scanID(0x50)) {
+        ota_tag = "stackchan";
+        device_name = "M5Stack StackChan";
+        launcherConsolePrintln("Detected StackChan NFC module.");
+    } else {
+        launcherConsolePrintln("M5Stack CoreS3 detected.");
+    }
+}
 
 int getBattery() {
     int percent;

@@ -100,6 +100,17 @@ Things that need to be done in future updates
 * [ ] Move to ESP-IDF Platform
 
 ## Latest Changelog
+* 3.2.0 (WIP):
+     * **ADDED:** Option to backup App. If you install a firmware directly from OTA, you can make a backup of it, without needing to download it again, Thanks to @stelios333
+     * **CHANGED:** T-Deck Max now starts with Modem, GPS and backlight powered off, thanks to @pavelmachek
+     * **CHANGED:** SDCard now mounts after bootscreen, allowing different methods of mounting SD (MMC or SPI) to work properly after start up, thanks to @zeiphon
+     * **FIXED:** CoreS3 screen issues and orientation. Now it detects StackChan variant and sets it to the proper OTA listing
+     * **FIXED:** USB-MSC not comming back to UART after use, thanks to @dcarnicer
+     * **Port to** [M5Stack Stopwatch](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3?ref=Pirata)
+     * **Port to** [Waveshare ESP32-S31 Touch LCD 4.3C](https://docs.waveshare.com/ESP32-S31-Touch-LCD-4.3C) Thanks to @valleytechsolutions
+     * **Port to** [Waveshare ESP32-S3 e-Paper 3.97](https://docs.waveshare.com/ESP32-S3-ePaper-3.97) Thanks to @dcarnicer
+
+
 * 3.1.0:
      * [x] Moved to pioarduino 4.0 based framework (ESP-IDF 6.1.1)
      * [x] **NEW:** Now, when installing a fiwmare, Launcher checks (by the filename) if there is a simillar firmware installed, that migh be a different version, and shows an option to Update this slot, updating all the backup entries to this newer file version, not creating a second entry on the flash memory.

@@ -152,6 +152,17 @@ bool launcherSelectHeld() {
     return held;
 }
 
+// While LongPress is set the input task clears every flag and then writes each key's live level
+// back, all under the lock. Read without it, a held key can look released for that instant (on
+// dual-core chips loopTask runs alongside), and the flag set again afterwards is kept as an
+// unread press on e-paper: one tap, two steps. Release checks under LongPress read through here.
+bool launcherKeyHeld(volatile bool &flag) {
+    launcherInputLock();
+    bool held = flag;
+    launcherInputUnlock();
+    return held;
+}
+
 keyStroke _getKeyPress() {
     // Waiting on the mutex instead of suspending the input task: the writer finishes its
     // update and releases, so neither side is ever frozen mid-allocation. See mykeyboard.h.
@@ -777,7 +788,14 @@ String generalKeyboard(
                         LongPress = false;
                         check(NextPress);
                         LongPressTmp = now;
-                    } else if (!NextPress) {
+#if defined(E_PAPER_DISPLAY)
+                        // The redraw that follows outlasts 300 ms on e-paper, so the test above
+                        // would pass again on every loop and walk the cursor left on its own,
+                        // with every other key lost to resetGlobals() after each redraw. One
+                        // step per hold here; the next one needs the key pressed again.
+                        longNextPress = 0;
+#endif
+                    } else if (!launcherKeyHeld(NextPress)) {
                         if (longNextPress != 2) x++; // Short press action
                         longNextPress = 0;
                     } else {
@@ -806,7 +824,10 @@ String generalKeyboard(
                         LongPress = false;
                         check(PrevPress);
                         LongPressTmp = now;
-                    } else if (!PrevPress) {
+#if defined(E_PAPER_DISPLAY)
+                        longPrevPress = 0; // one step per hold, see the Next key above
+#endif
+                    } else if (!launcherKeyHeld(PrevPress)) {
                         if (longPrevPress != 2) y++; // Short press action
                         longPrevPress = 0;
                     } else {

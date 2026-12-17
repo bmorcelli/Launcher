@@ -71,6 +71,7 @@
             - { env: "m5stack-paper-diy"          }
             - { env: "m5stack-paper-mono"         }
             - { env: "m5stack-sticks3"            }
+            - { env: "m5stack-stopwatch"         }
             - { env: "headless-esp32s3-4mb"       }
             - { env: "headless-esp32s3-8mb"       }
             - { env: "headless-esp32s3-16mb"      }
@@ -150,8 +151,10 @@
             - { env: "waveshare-esp32-c6-lcd-130" }
             - { env: "waveshare-esp32-c6-touch-lcd-28" }
             - { env: "waveshare-esp32-p4-wifi6-touch-lcd-5" }
+            - { env: "waveshare-esp32-s3-epaper-397" }
             - { env: "waveshare-esp32-s3-touch-amoled-206"}
             - { env: "waveshare-esp32-s3-touch-amoled-216"}
+            - { env: "waveshare-esp32-s31-touch-lcd-43c" }
             - { env: "ES3C28P"                    }
             - { env: "ES3C40P"                    }
             - { env: "xteink-x3-x4"               }
