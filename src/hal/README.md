@@ -68,6 +68,10 @@ by the ESP-IDF `button` component instead of raw polling, gated by
   `_init` once from `_setup_gpio()`, the matching `_poll_N` every
   `InputHandler()` cycle. `count` must match which `_poll_N` you call.
   `cfg.pullup = false` for boards without internal/external pull-ups.
+- `hal_buttons_apply_6(prev, next, up, down, sel, esc)` — the press handling
+  of `hal_buttons_poll_6()` (200ms repeat gate, wake-up swallow, Esc wins)
+  for keys the board reads some other way, e.g. through an I2C IO expander
+  (see `boards/seeedstudio-meshpager-s2`).
 - `hal_buttons_init_2(cfg, long_press_ms = 600, btn2ActiveHigh = false)` / `hal_buttons_poll_2()` —
   the `HAS_2_BUTTONS` pair, needs `-DBUTTONS_IDF_COMPONENT=1`.
   btn1: short click → Next, double-click/hold → Sel. btn2: short click →

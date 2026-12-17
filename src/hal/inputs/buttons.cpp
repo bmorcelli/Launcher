@@ -237,22 +237,29 @@ void hal_buttons_poll_5(const DeviceButtons &cfg) {
 }
 
 void hal_buttons_poll_6(const DeviceButtons &cfg, bool esc_on_combo_too) {
-    static unsigned long tm = 0;
-    if (launcherMillis() - tm < 200 && !LongPress) return;
-
     bool prev = pressed(cfg.btn1, cfg.activeHigh);
     bool next = pressed(cfg.btn2, cfg.activeHigh);
-    bool up = pressed(cfg.btn3, cfg.activeHigh);
-    bool down = pressed(cfg.btn4, cfg.activeHigh);
-    bool sel = pressed(cfg.btn5, cfg.activeHigh);
-    bool esc = pressed(cfg.btn6, cfg.activeHigh);
+    bool esc = pressed(cfg.btn6, cfg.activeHigh) || (esc_on_combo_too && prev && next);
+    hal_buttons_apply_6(
+        prev,
+        next,
+        pressed(cfg.btn3, cfg.activeHigh),
+        pressed(cfg.btn4, cfg.activeHigh),
+        pressed(cfg.btn5, cfg.activeHigh),
+        esc
+    );
+}
+
+void hal_buttons_apply_6(bool prev, bool next, bool up, bool down, bool sel, bool esc) {
+    static unsigned long tm = 0;
+    if (launcherMillis() - tm < 200 && !LongPress) return;
 
     if (!(prev || next || up || down || sel || esc)) return;
     tm = launcherMillis();
     if (!wakeUpScreen()) AnyKeyPress = true;
     else return;
 
-    if (esc || (esc_on_combo_too && prev && next)) {
+    if (esc) {
         EscPress = true;
         return;
     }
