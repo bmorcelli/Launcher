@@ -810,6 +810,10 @@ function pmanUsageBar(data) {
 }
 function pmanRowActions(e) {
     let a = `<span style="cursor:pointer" onclick="pmanDetails(${e.offset})" title="Details">&#8505;</span>`;
+    if (e.type === 0) {
+        // APP backups are read-only and safe even for protected/running slots.
+        a += `&nbsp;<span style="cursor:pointer" onclick="pmanBackup('${e.label}')" title="Backup">&#128190;</span>`;
+    }
     if (e.protected) return a;
     a += `&nbsp;<span style="cursor:pointer" onclick="pmanResize(${e.offset})" title="Resize">&#8596;</span>`;
     if (e.type === 1) {

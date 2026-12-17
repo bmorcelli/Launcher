@@ -796,12 +796,11 @@ void partList() {
                          entry.isData() ? findAppNumByPartitionLabel(String(entry.label)) : String();
                      std::vector<Option> entryOptions = {};
                      entryOptions.push_back({"Details", [&]() { selected = 0; }});
-                     if (entry.isData()) {
-                         if (linkedAppNum.isEmpty())
-                             entryOptions.push_back({"Associate to Bin", [&]() { selected = 7; }});
+                     if (entry.isData() && linkedAppNum.isEmpty())
+                         entryOptions.push_back({"Associate to Bin", [&]() { selected = 7; }});
+                     if (entry.isData() || entry.isApp())
                          entryOptions.push_back({"Backup", [&]() { selected = 5; }});
-                         entryOptions.push_back({"Restore data", [&]() { selected = 6; }});
-                     }
+                     if (entry.isData()) entryOptions.push_back({"Restore data", [&]() { selected = 6; }});
                      if (!isProtectedPartition(entry)) {
                          entryOptions.push_back({"Rename", [&]() { selected = 1; }});
                          entryOptions.push_back({"Edit Size", [&]() { selected = 2; }});
@@ -820,7 +819,7 @@ void partList() {
                      } else if (selected == 4) {
                          formatPartition(entry, dirty);
                      } else if (selected == 5) {
-                         if (!linkedAppNum.isEmpty()) {
+                         if (entry.isData() && !linkedAppNum.isEmpty()) {
                              String typeName = dataSubtypeName(entry.subtype);
                              String path = backupPartition(linkedAppNum, entry.label, typeName.c_str());
                              if (path.isEmpty()) {
@@ -954,11 +953,19 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
     const esp_partition_t *partition =
         esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, partitionLabel);
     if (partition == NULL) {
+        partition =
+            esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_ANY, partitionLabel);
+    }
+    if (partition == NULL) {
         launcherConsolePrintf("Partição %s não encontrada\n", partitionLabel);
+        displayError("Partition not found");
         return;
     }
 
-    setupSdCard();
+    if (!setupSdCard()) {
+        displayError("No SD card");
+        return;
+    }
     if (!SDM.exists("/bkp")) SDM.mkdir("/bkp");
 
     String output = outputPath;
@@ -972,16 +979,19 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
     File outputFile = SDM.open(output.c_str(), FILE_WRITE, true);
     if (!outputFile) {
         launcherConsolePrintf("Falha ao abrir o arquivo %s no cartão SD\n", outputPath);
+        displayError("Can't open file");
         return;
     }
 
-    launcherConsolePrintf("Iniciando dump da partição %s para o arquivo %s\n", partitionLabel, outputPath);
+    launcherConsolePrintf(
+        "Iniciando dump da partição %s para o arquivo %s\n", partitionLabel, output.c_str()
+    );
 
     const size_t bufferSize = 1024; // Ajuste conforme necessário
     uint8_t buffer[1024];
     size_t bytesToRead = 0;
     esp_err_t result;
-    progressHandler(0, 500);
+    progressHandler(0, partition->size);
     displayRedStripe("Backing up");
     for (size_t offset = 0; offset < partition->size; offset += bufferSize) {
         bytesToRead = (offset + bufferSize > partition->size) ? (partition->size - offset) : bufferSize;
@@ -994,15 +1004,28 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
                 result
             );
             outputFile.close();
+            SDM.remove(output);
+            displayError("Backup failed");
             return;
         }
-        outputFile.write(buffer, bytesToRead);
-        progressHandler(int(offset + bufferSize), partition->size);
+        if (outputFile.write(buffer, bytesToRead) != bytesToRead) {
+            outputFile.close();
+            SDM.remove(output);
+            displayError("Backup failed");
+            return;
+        }
+        progressHandler(offset + bytesToRead, partition->size);
     }
     outputFile.close();
     displayMsg("    Complete!    ");
     displayMsg(output);
-    launcherConsolePrintf("Dump da partição %s para o arquivo %s concluído\n", partitionLabel, outputPath);
+    launcherConsolePrintf(
+        "Dump da partição %s para o arquivo %s concluído\n", partitionLabel, output.c_str()
+    );
+
+    // An APP partition dump is a standalone firmware copy; only data dumps can be
+    // attached into another firmware image.
+    if (partition->type == ESP_PARTITION_TYPE_APP) return;
 
     bool attach = false;
     options = {
