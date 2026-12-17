@@ -71,6 +71,7 @@
             - { env: "m5stack-paper-diy"          }
             - { env: "m5stack-paper-mono"         }
             - { env: "m5stack-sticks3"            }
+            - { env: "m5stack-stopwatch"         }
             - { env: "headless-esp32s3-4mb"       }
             - { env: "headless-esp32s3-8mb"       }
             - { env: "headless-esp32s3-16mb"      }
