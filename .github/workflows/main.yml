@@ -62,6 +62,7 @@
             - { env: "m5stack-core2"              }
             - { env: "m5stack-core"               }
             - { env: "m5stack-core-4Mb"           }
+            - { env: "m5stack-corep4x"           }
             - { env: "m5stack-cores3"             }
             - { env: "m5stack-dinmeter"           }
             - { env: "m5stack-tab5"               }

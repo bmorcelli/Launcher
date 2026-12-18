@@ -1,7 +1,7 @@
 #include "display.h"
 #include "app_registry.h"
 #include "cardkb2.h"
-#include "idf/idf_wifi.h"
+#include "idf/idf_network.h"
 #include "idf/launcher_platform.h"
 #include "mykeyboard.h"
 #include "onlineLauncher.h"
@@ -1079,9 +1079,10 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
                     drawH = h;
                 }
             }
-            // Clear residue from previous selected state: top-left (button) and bottom-right (shadow)
-            tft->fillRect(x, y, 4, 4, BGCOLOR);
-            tft->fillRect(x + w - 4, y + h - 4, 4, 4, BGCOLOR);
+            // Cover the full six-pixel selection offset at both corners.
+            // The rounded outlines below leave gaps in the fifth and sixth pixels.
+            tft->fillRect(x, y, 6, 6, BGCOLOR);
+            tft->fillRect(x + w - 6, y + h - 6, 6, 6, BGCOLOR);
             // Non-selected item
             tft->drawRoundRect(drawX, drawY, drawW, drawH, 5, BGCOLOR);
             tft->drawRoundRect(drawX + 1, drawY + 1, drawW - 2, drawH - 2, 5, BGCOLOR);
@@ -1121,10 +1122,10 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
 bool drawStatusIcons(bool reset) {
     static int bat = 0;
     static bool chg = false;
-    static bool wifi = false;
+    static uint8_t link = 0;
     if (reset) {
         bat = 0;
-        wifi = false;
+        link = 0;
     }
     bool changed = false;
     int _bat = getBattery();
@@ -1135,12 +1136,26 @@ bool drawStatusIcons(bool reset) {
         chg = _chg;
         changed = true;
     }
-    bool _wifi = launcherWifiIsConnected();
-    if (_wifi && wifi != _wifi) {
+    uint8_t current = launcherWifiIsConnected() ? 1 : 0;
+#if defined(M5STACK_COREP4X)
+    if (p4xEthernetReady()) current = 2;
+    if (link != current || changed) {
+        const int x = tftWidth - 160;
+        tft->fillRect(x, 7, 48, 24, BGCOLOR);
+        if (current) {
+            tft->setTextSize(_fp);
+            tft->setTextColor(FGCOLOR, BGCOLOR);
+            tft->drawString(current == 2 ? "LAN" : "WiFi", x, 12, 1);
+        }
+        changed = true;
+    }
+#else
+    if (current && link != current) {
         drawWifiStatus(bat > 0);
         changed = true;
     }
-    wifi = _wifi;
+#endif
+    link = current;
     return changed;
 }
 /***************************************************************************************
