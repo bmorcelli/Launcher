@@ -1,3 +1,4 @@
+#include "hal/inputs/touch_gesture.h"
 #include "idf/launcher_platform.h"
 #include "powerSave.h"
 #include <M5Unified.h>
@@ -26,26 +27,13 @@ bool isCharging() { return M5.Power.isCharging() == m5::Power_Class::is_charging
 void _setBrightness(uint8_t brightval) { M5.Display.setBrightness(brightval); }
 
 void InputHandler(void) {
-    static unsigned long tm = 0;
     static bool btnALongPressFired = false;
     static bool btnBLongPressFired = false;
 
-    if (launcherMillis() - tm < 200 && !LongPress) return;
-    vTaskDelay(pdMS_TO_TICKS(50));
     M5.update();
-
+    // Taps and swipes for the round screens (see hal/inputs/touch_gesture.h).
     auto touch = M5.Touch.getDetail();
-    if (touch.isPressed() || touch.isHolding()) {
-        tm = launcherMillis();
-        if (wakeUpScreen()) return;
-
-        touchPoint.x = touch.x;
-        touchPoint.y = touch.y;
-        touchPoint.pressed = true;
-        touchHeatMap(touchPoint);
-    } else {
-        touchPoint.pressed = false;
-    }
+    hal_touch_gesture(touch.isPressed() || touch.isHolding(), touch.x, touch.y);
 
     bool emitNext = false;
     bool emitSel = false;
@@ -69,8 +57,10 @@ void InputHandler(void) {
     }
     if (M5.BtnB.wasReleased() && !btnBLongPressFired) emitPrev = true;
 
-    AnyKeyPress = btnAActive || btnBActive || emitNext || emitSel || emitPrev || emitEsc;
-    if (!AnyKeyPress) return;
+    // OR in: the touch gesture above may already have published a tap or swipe.
+    const bool btnAny = btnAActive || btnBActive || emitNext || emitSel || emitPrev || emitEsc;
+    if (!btnAny) return;
+    AnyKeyPress = true;
 
     if ((btnAActive || btnBActive) && wakeUpScreen()) return;
 

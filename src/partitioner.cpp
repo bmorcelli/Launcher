@@ -4,6 +4,7 @@
 #include "ble_bonds.h"
 #include "display.h"
 #include "esp_heap_caps.h"
+#include "hal/inputs/touch_gesture.h"
 #include "idf/idf_update.h"
 #include "idf/launcher_platform.h"
 #include "littlefs_patch.h"
@@ -164,10 +165,16 @@ void drawRangeSlider(
 
     // Spread the three hints into left/centre/right columns so they
     // line up cleanly across the width (matches the touch footer layout).
+#if defined(LAUNCHER_ROUND_DISPLAY) // the bottom corners are off the glass: stack them
+    tft->drawCentreString("[Prev/Next move]", tftWidth / 2, tftHeight * 68 / 100, 1);
+    tft->drawCentreString("[Sel ok] [Esc cancel]", tftWidth / 2, tftHeight * 68 / 100 + LH * _fp + 4, 1);
+#else
     const int hintY = tftHeight - (LH * _fp + 8);
     tft->drawString("[Prev/Next move]", 8, hintY);
     tft->drawCentreString("[Sel ok]", tftWidth / 2, hintY, 1);
     tft->drawRightString("[Esc cancel]", tftWidth - 8, hintY, 1);
+#endif
+    tft->display(false); // canvas-backed panels show nothing until flushed
 }
 
 bool rangeSlider(
@@ -194,6 +201,10 @@ bool rangeSlider(
 
     int moveStart = -1;
     bool moveSelected = false;
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+    TouchDragScope drag; // the finger drags the nearest handle
+    uint32_t lastSlide = 0;
+#endif
 
     bool redraw = true;
     while (true) {
@@ -216,6 +227,11 @@ bool rangeSlider(
             const int confirmTop = barY + 14;
             const int confirmBottom = barY + 38;
 
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+            if (touchY >= sliderTop && touchY <= sliderBottom) lastSlide = launcherMillis();
+            else if (launcherMillis() - lastSlide < 300) continue; // a drag that slipped off the bar
+            if (roundBackHit(touchX, touchY)) return false;
+#endif
             if (touchY >= confirmTop && touchY <= confirmBottom) return true;
             if (touchY >= sliderTop && touchY <= sliderBottom) {
                 applySliderTouch(
@@ -323,7 +339,14 @@ String partitionRow(const LauncherPartitionEntry &entry) {
 }
 
 void waitForSelectRelease() {
+    tft->display(false); // canvas-backed panels show nothing until flushed
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+    // Round screens have no footer to tap for Sel: any tap will do.
+    while (!check(SelPress) && !touchPoint.pressed) yield();
+    touchPoint.Clear();
+#else
     while (!check(SelPress)) yield();
+#endif
     while (check(SelPress)) yield();
 }
 

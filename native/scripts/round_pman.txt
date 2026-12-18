@@ -1,0 +1,8 @@
+# PMan on the round build. Run from native/ (see round_tour.txt).
+wait 7500
+key prev 3
+wait 800
+key sel
+wait 2000
+shot shots/pman_0.png
+quit

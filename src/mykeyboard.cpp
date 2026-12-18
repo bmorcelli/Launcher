@@ -1024,6 +1024,9 @@ String generalKeyboard(
 /// This calls the QUERTY keyboard. Returns the user typed strings, return the ASCII ESC character
 /// if the operation was cancelled
 String keyboard(String current_text, int max_size, const String &textbox_title) {
+#if defined(LAUNCHER_ROUND_DISPLAY) && !defined(HAS_KEYBOARD) && !defined(USE_CARDKB2)
+    return roundKeyboard(current_text, max_size, textbox_title); // display_round.cpp
+#endif
     max_FM_size = tftWidth / (LW * _fm) - 1;
     max_FP_size = tftWidth / (LW)-2;
     return generalKeyboard<qwerty_keyboard_height, qwerty_keyboard_width>(

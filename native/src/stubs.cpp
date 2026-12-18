@@ -65,7 +65,11 @@ void launcherShowAppActions(const char *) {}
 
 bool launcherWifiIsConnected() { return false; }
 
+#if defined(LAUNCHER_ROUND_DISPLAY)
+String keyboard(String mytext, int maxSize, const String &title) { return roundKeyboard(mytext, maxSize, title); }
+#else
 String keyboard(String mytext, int, const String &) { return mytext; }
+#endif
 
 ArduinoJson::Allocator *launcherJsonAllocator() { return ArduinoJson::detail::DefaultAllocator::instance(); }
 
@@ -186,26 +190,12 @@ void ota_function() {
     loopFirmware(false);
 }
 
-// WUI: the screen shown after the web server actually starts (real
-// startWebUiLoopCommon(), webInterface.cpp) — fake IP, real credentials.
+// WUI: the real "server running" screen (displayWebUiInfo, display.cpp) with a
+// fake IP; no server behind it.
 void loopOptionsWebUi() {
     tft->fillScreen(BGCOLOR);
-    tft->drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, ALCOLOR);
-    tft->fillRoundRect(6, 6, tftWidth - 12, tftHeight - 12, 5, BGCOLOR);
-    tft->setTextColor(ALCOLOR, BGCOLOR);
-    tft->setTextSize(_fp);
-    tft->drawCentreString("-= Launcher WebUI =-", tftWidth / 2, 10, 1);
-    tft->drawCentreString("http://launcher.local\n", tftWidth / 2, 22, 1);
-    tft->setTextColor(FGCOLOR, BGCOLOR);
-    tft->setTextSize(_fm);
-    tftprintln("IP 192.168.4.1", 10, 1);
-    tftprintln("Usr: " + String(wui_usr), 10, 1);
-    tftprintln("Pwd: " + String(wui_pwd), 10, 1);
-    tft->setTextColor(ALCOLOR, BGCOLOR);
-    tft->setTextSize(_fp);
-    tft->drawCentreString("press Esc to stop", tftWidth / 2, tftHeight - 15, 1);
-    tft->display(false);
-    while (!check(EscPress)) vTaskDelay(pdMS_TO_TICKS(10));
+    displayWebUiInfo("192.168.4.1");
+    while (!check(EscPress) && !check(SelPress)) vTaskDelay(pdMS_TO_TICKS(10));
     tft->fillScreen(BGCOLOR);
 }
 
@@ -278,7 +268,8 @@ void launcherConsoleEnd() {}
 void powerOff() {}
 void reboot() {}
 void checkReboot() {}
-int getBattery() { return 0; }
+int getBattery() { return 76; } // non-zero so the status icons get drawn
+bool isCharging() { return false; }
 
 // ---------------------------------------------------------------------------
 // Low-level stubs for sd_functions.cpp's install/backup/partition-table code
@@ -349,3 +340,26 @@ bool launcherSelectInstallLayout(
     error = "install not supported in native harness";
     return false;
 }
+
+// Added with the "Update <app>" install path and the key-hold helper.
+bool launcherKeyHeld(volatile bool &flag) { return flag; }
+String launcherAppDisplayNameForLabel(const char *label) { return String(label); }
+String launcherAppNumForLabel(const char *) { return String(); }
+String launcherFindAppLabelForSource(const String &) { return String(); }
+String launcherInstallUpdateTarget(const String &, size_t, const std::vector<LauncherInstallDataPartition> &) {
+    return String();
+}
+bool launcherSelectUpdateLayout(
+    LauncherPartitionTable &, size_t, const String &, std::vector<LauncherInstallDataPartition> &,
+    LauncherPartitionEntry &, String &error
+) {
+    error = "install not supported in native harness";
+    return false;
+}
+bool launcherApplyUpdateLayoutMoves(const LauncherPartitionTable &, const LauncherPartitionEntry &, String &) {
+    return false;
+}
+BackupInstallInfo launcherInstallPreviousBackup(const String &, const String &) { return BackupInstallInfo(); }
+void launcherRegisterInstalledBackup(
+    const String &, const String &, const String &, const std::vector<LauncherInstallDataPartition> &
+) {}

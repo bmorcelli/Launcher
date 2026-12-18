@@ -75,7 +75,7 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
         resetTftDisplay(10, 10, FGCOLOR, _fp);
         tft->fillScreen(BGCOLOR);
         tftprint("Connecting to: " + ssid + ".", 10);
-        tft->drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, FGCOLOR);
+        drawScreenFrame(FGCOLOR);
 
         int count = 0;
         LauncherWifiConnectState connectState = LauncherWifiConnectState::Pending;
@@ -683,7 +683,7 @@ bool getInfo(
     pauseInputHandlerTask();
     resetTftDisplay();
     tft->setTextSize(_fm);
-    tft->drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, FGCOLOR);
+    drawScreenFrame(FGCOLOR);
     tft->drawCentreString("Getting info from", tftWidth / 2, tftHeight / 3, 1);
     tft->drawCentreString("LauncherHub", tftWidth / 2, tftHeight / 3 + _fm * 9, 1);
     tft->display(false);

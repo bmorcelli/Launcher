@@ -3,6 +3,7 @@
 #include "hal/device.h"
 #include "hal/inputs/encoder.h"
 #include "hal/inputs/touch.h"
+#include "hal/inputs/touch_gesture.h"
 #include "idf/launcher_platform.h"
 #include "powerSave.h"
 #include <Wire.h>
@@ -195,21 +196,10 @@ void InputHandler(void) {
         escFired = false;
     }
 
-    // One applied touch when the finger lands, then hold-to-repeat every
-    // 250ms after 500ms (same rules as boards/seeedstudio-wio-tracker-l2).
-    static bool touchWasDown = false;
-    static uint32_t touchDownAt = 0, touchAppliedAt = 0;
+    // Taps and swipes for the round screens (see hal/inputs/touch_gesture.h).
     LTouchPoint t;
     const bool touchDown = hal_touch_read(touchCfg(), t);
-    const bool touchEdge = touchDown && !touchWasDown;
-    touchWasDown = touchDown;
-    if (!touchDown) return;
-    if (touchEdge) touchDownAt = now;
-    const bool repeat = now - touchDownAt > 500 && now - touchAppliedAt > 250;
-    if (touchEdge || repeat || LongPress) {
-        touchAppliedAt = now;
-        hal_touch_apply(t);
-    }
+    hal_touch_gesture(touchDown, t.x, t.y);
 }
 
 /*********************************************************************

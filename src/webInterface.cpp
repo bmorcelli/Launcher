@@ -2199,22 +2199,7 @@ void startWebUiLoopCommon(bool mode_ap) {
     else txt = launcherWifiApIp().c_str();
 
 #if !defined(HEADLESS) || defined(HEADLESS_WITH_TFT)
-    tft->drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, ALCOLOR);
-    tft->fillRoundRect(6, 6, tftWidth - 12, tftHeight - 12, 5, BGCOLOR);
-    setTftDisplay(7, 7, ALCOLOR, _fp, BGCOLOR);
-    tft->drawCentreString("-= Launcher WebUI =-", tftWidth / 2, 0, 8);
-    // Short panels pull the URL and the body up.
-    const bool shortPanel = panelHeight() < 200;
-    tft->drawCentreString("http://launcher.local", tftWidth / 2, shortPanel ? 17 : 22, 1);
-    setTftDisplay(7, shortPanel ? 26 : 47, ~BGCOLOR, _fp, BGCOLOR);
-    tft->setTextSize(_fm);
-    tft->print("IP ");
-    tftprintln(txt, 10, 1);
-    tftprintln("Usr: " + String(wui_usr), 10, 1);
-    tftprintln("Pwd: " + String(wui_pwd), 10, 1);
-    setTftDisplay(7, tftHeight - 39, ALCOLOR, _fp);
-    tft->drawCentreString("press Sel to stop", tftWidth / 2, tftHeight - 15, 1);
-    tft->display(false);
+    displayWebUiInfo(txt);
 #endif
 
     launcherConsolePrintln("Access: http://launcher.local");

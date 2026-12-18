@@ -615,6 +615,10 @@ void loop() {
                 }
                 i++;
             }
+#if defined(LAUNCHER_ROUND_DISPLAY)
+            // The middle of the dial runs the selection.
+            if (roundMainMenuCenterHit(touchPoint.x, touchPoint.y)) SelPress = true;
+#endif
             touchPoint.Clear();
         }
         if (check(PrevPress)) {

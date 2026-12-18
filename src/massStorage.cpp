@@ -503,11 +503,18 @@ void MassStorage::beginUsb() {
 }
 
 void MassStorage::displayMessage(String message) {
+#if defined(LAUNCHER_ROUND_DISPLAY)
+    tft->fillScreen(BGCOLOR);
+    drawScreenFrame(ALCOLOR);
+    roundCentreLine("-= USB MSC =-", tftHeight / 6, _fm, ALCOLOR, BGCOLOR);
+    setTftDisplay(10, tftHeight / 4, ALCOLOR, _fp, BGCOLOR);
+#else
     tft->drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, ALCOLOR);
     tft->fillRoundRect(6, 6, tftWidth - 12, tftHeight - 12, 5, BGCOLOR);
     setTftDisplay(7, 7, ALCOLOR, _fp, BGCOLOR);
     tft->drawCentreString("-= USB MSC =-", tftWidth / 2, 0, 8);
     tft->setCursor(10, 20);
+#endif
     tftprint(message, 10, 5);
 }
 

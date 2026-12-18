@@ -1,0 +1,49 @@
+# Headless tour of the round screens. Run from native/:
+#   NATIVE_SCRIPT=scripts/round_tour.txt SDL_VIDEODRIVER=offscreen .pio/build/native-round/program
+# Shots land in native/shots/ (git-ignored).
+wait 1500
+shot shots/00_boot.png
+wait 5000   # boot times out into the menu (a key here can miss the 75 ms poll at -O0)
+wait 800
+shot shots/01_menu.png
+key next
+wait 500
+shot shots/02_menu_ota.png
+key next
+wait 500
+# WUI
+key sel
+wait 600
+shot shots/05_webui.png
+key esc
+wait 1500
+key prev
+wait 500
+# OTA: firmware list (borderless loopOptions = wheel)
+key sel
+wait 1000
+shot shots/10_ota_list.png
+key next 2
+wait 600
+shot shots/11_ota_list_next.png
+key sel
+wait 1000
+shot shots/20_versions.png
+key next
+wait 600
+shot shots/21_versions_next.png
+key sel
+wait 800
+shot shots/22_version_options.png
+key esc
+wait 600
+key esc
+wait 600
+shot shots/23_back_to_list.png
+key esc
+wait 1500
+shot shots/30_back_menu.png
+swipe 330 206 100 206
+wait 1200
+shot shots/31_menu_swiped.png
+quit

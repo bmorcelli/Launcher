@@ -1,0 +1,9 @@
+# Message stripe and install progress drawn over the idle menu. Run from native/.
+wait 7500
+demo stripe
+wait 300
+shot shots/demo_stripe.png
+demo progress
+wait 300
+shot shots/demo_progress100.png
+quit

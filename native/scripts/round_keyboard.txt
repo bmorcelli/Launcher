@@ -1,0 +1,26 @@
+# Round keyboard (run_round_shots.sh opens it straight after boot: NATIVE_SCREEN=keyboard).
+wait 7500
+shot shots/kb_0.png
+tap 352 319          # l
+tap 206 22           # a
+tap 33 142           # u
+tap 117 367          # n
+wait 400
+shot shots/kb_1_typed.png
+key next 2           # knob: n -> p (the highlight follows the last tap)
+wait 400
+shot shots/kb_2_knob.png
+tap 206 206          # middle: type the highlight (p)
+wait 300
+tap 187 389          # page: ABC
+wait 1800
+shot shots/kb_3_upper.png
+tap 187 389          # page: 123
+wait 1800
+shot shots/kb_4_digits.png
+tap 206 22           # type '0' (top of the ring)
+wait 600
+shot shots/kb_5_digit.png
+key esc
+wait 1800
+quit

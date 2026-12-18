@@ -135,6 +135,18 @@ API:
   and publishes the point to `touchPoint`/`touchHeatMap()`. Returns `false`
   if `InputHandler()` should return immediately instead of processing the
   point further.
+- `hal_touch_gesture(down, x, y)` (`touch_gesture.h`, built only with
+  `LAUNCHER_ROUND_DISPLAY` + `HAS_TOUCH`) — use it *instead of*
+  `hal_touch_apply()` on round panels, fed with the raw state every poll
+  (`hal_touch_read()`'s result and point, or any other driver's). A tap is
+  published on release, a swipe left/up becomes `NextPress` and right/down
+  `PrevPress` (one step per ~2 rows of travel), a swipe right that starts at
+  the left edge is `EscPress`, and holding still ~450 ms publishes the tap
+  early (and keeps it asserted while `LongPress` is set, for SD's
+  long-press-on-folder). Wake-up is handled inside. Sliders (brightness,
+  partition range) hold a `TouchDragScope` so the finger itself is published
+  every poll instead of swipe steps. See
+  `boards/seeedstudio-watcher-w1a` and `boards/m5stack-stopwatch`.
 - `hal_touch_read_raw(out)` / `hal_touch_get_resolution(width, height)` — a
   raw escape hatch for `TOUCH_CTRL_GT911`/`_CST8XX`/`_FT6X36`/`_GT9895`/
   `_HI8561`/`_AXS5106L`/`_GT1151`: returns the point exactly as the driver reports it (no

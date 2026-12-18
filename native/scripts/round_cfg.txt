@@ -1,0 +1,16 @@
+# CFG (bordered loopOptions) on the round build. Run from native/ (see round_tour.txt).
+wait 7500
+key prev 2
+wait 800
+key sel
+wait 2000
+shot shots/cfg_0.png
+key next 8
+wait 800
+shot shots/cfg_1_next8.png
+key prev 8
+wait 400
+key sel   # Charge Mode? no: first item
+wait 1500
+shot shots/cfg_2_sel.png
+quit

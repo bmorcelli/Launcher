@@ -84,6 +84,9 @@ void displayRedStripe(
     bool keepAwake = true
 );
 
+// The WebUI "server running" screen (webInterface.cpp).
+void displayWebUiInfo(const String &ip);
+
 void displayMsg(String txt, bool waitKeyPress = false); // Red Stripe + wait/delay
 
 void displayError(String txt, bool waitKeyPress = false); // Red Stripe + wait/delay
@@ -143,5 +146,36 @@ void drawCharAt(int32_t x, int32_t y, char c, uint16_t fg, uint16_t bg);
 void tftprintln(const String &txt, int margin, int numlines = 0);
 
 void tftprint(const String &txt, int margin, int numlines = 0);
+
+#if defined(LAUNCHER_ROUND_DISPLAY)
+// display_round.cpp: layouts for fully round panels. Geometry is the circle
+// inscribed in tftWidth x tftHeight.
+int roundHalfChord(int y);       // half the visible width at row y
+int roundBandHalf(int y, int h); // same, for the narrower end of rows y..y+h
+bool roundBackHit(int x, int y); // the top band every round screen uses as Back
+void roundBackButton(uint16_t fg, uint16_t bg);
+void roundScreenFrame(uint16_t color);
+void roundCentreLine(const String &s, int y, uint8_t size, uint16_t fg, uint16_t bg);
+void roundDrawMainMenu(std::vector<MenuOptions> &opt, int index, bool full);
+bool roundMainMenuCenterHit(int x, int y);
+void roundStatusOrigin(int &bx, int &by);
+Opt_Coord roundDrawOptions(
+    int index, std::vector<Option> &opt, std::vector<MenuOptions> &t_menu, uint16_t fg, uint16_t bg, bool full
+);
+void roundDisplayCurrentVersion(
+    const String &name, const String &author, const String &version, const String &published_at,
+    int versionIndex, int count
+);
+void roundVersionButton(int &x, int &y, int &w, int &h);
+void roundVersionsTouch(int x, int y);
+void roundProgress(size_t progress, size_t total);
+void roundBootCardsArea(int row, int boxH, int &x, int &y, int &w);
+// On-screen keyboard for round panels (keyboard() hands off to it): same
+// contract, returns String(KEY_ESCAPE) when cancelled.
+String roundKeyboard(const String &text, int maxSize, const String &title);
+#endif
+
+// Screen-sized frame: the rounded rectangle, or a ring on round panels.
+void drawScreenFrame(uint16_t color);
 
 #endif
