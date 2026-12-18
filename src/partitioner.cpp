@@ -312,6 +312,10 @@ String partitionRow(const LauncherPartitionEntry &entry) {
     row += String(entry.label);
     row += " ";
     row += partitionTypeName(entry);
+#ifdef ESP_MOSAICO_V12
+    // Keep the size visible without scrolling. Details shows the full layout.
+    row += " " + sizeText(entry.size);
+#else
     row += "/";
     row += partitionSubtypeName(entry);
     row += " ofs=";
@@ -319,12 +323,24 @@ String partitionRow(const LauncherPartitionEntry &entry) {
     row += " size=";
     row += hex32(entry.size);
     row += " (" + sizeText(entry.size) + ")";
+#endif
     return row;
 }
 
 void waitForSelectRelease() {
     while (!check(SelPress)) yield();
     while (check(SelPress)) yield();
+}
+
+void waitForDetailsExit() {
+    TouchFooter();
+#ifdef ESP_MOSAICO_V12
+    drawMosaicoEsc();
+    tft->display();
+    while (!check(SelPress) && !check(EscPress)) launcherDelayMs(10);
+#else
+    waitForSelectRelease();
+#endif
 }
 
 void showPartitionDetails(const LauncherPartitionEntry &entry) {
@@ -350,8 +366,7 @@ void showPartitionDetails(const LauncherPartitionEntry &entry) {
         entry.flags,
         isProtectedPartition(entry)
     );
-    TouchFooter();
-    waitForSelectRelease();
+    waitForDetailsExit();
 }
 
 void showFreeRangeDetails(const LauncherPartitionRange &range) {
@@ -369,8 +384,7 @@ void showFreeRangeDetails(const LauncherPartitionRange &range) {
         range.size,
         range.offset + range.size
     );
-    TouchFooter();
-    waitForSelectRelease();
+    waitForDetailsExit();
 }
 
 int findEntryIndex(const LauncherPartitionTable &table, const LauncherPartitionEntry &target) {
@@ -792,15 +806,20 @@ void partList() {
                 {partitionRow(entry),
                  [&table, &dirty, entry]() {
                      int selected = 100;
+#ifndef ESP_MOSAICO_V12
                      String linkedAppNum =
                          entry.isData() ? findAppNumByPartitionLabel(String(entry.label)) : String();
+#endif
                      std::vector<Option> entryOptions = {};
                      entryOptions.push_back({"Details", [&]() { selected = 0; }});
+#ifndef ESP_MOSAICO_V12
+                     // File association, backup and restore all require an SD card.
                      if (entry.isData() && linkedAppNum.isEmpty())
                          entryOptions.push_back({"Associate to Bin", [&]() { selected = 7; }});
                      if (entry.isData() || entry.isApp())
                          entryOptions.push_back({"Backup", [&]() { selected = 5; }});
                      if (entry.isData()) entryOptions.push_back({"Restore data", [&]() { selected = 6; }});
+#endif
                      if (!isProtectedPartition(entry)) {
                          entryOptions.push_back({"Rename", [&]() { selected = 1; }});
                          entryOptions.push_back({"Edit Size", [&]() { selected = 2; }});
@@ -818,6 +837,7 @@ void partList() {
                          if (removePartition(table, entry)) dirty = true;
                      } else if (selected == 4) {
                          formatPartition(entry, dirty);
+#ifndef ESP_MOSAICO_V12
                      } else if (selected == 5) {
                          if (entry.isData() && !linkedAppNum.isEmpty()) {
                              String typeName = dataSubtypeName(entry.subtype);
@@ -858,6 +878,7 @@ void partList() {
                              saveInstalledToConfig(info);
                              displayError(("Linked to " + launcherAppNameFromFile(selectedBin)).c_str());
                          }
+#endif
                      }
                  },
                  isProtectedPartition(entry) ? ALCOLOR : FGCOLOR}
@@ -866,11 +887,15 @@ void partList() {
 
         for (const LauncherPartitionRange &range : launcherPartitionFreeRanges(table)) {
             if (range.size == 0) continue;
+#ifdef ESP_MOSAICO_V12
+            String row = "  FREE " + sizeText(range.size) + " @ " + hex32(range.offset);
+#else
             String row = "  FREE ofs=";
             row += hex32(range.offset);
             row += " size=";
             row += hex32(range.size);
             row += " (" + sizeText(range.size) + ")";
+#endif
             partitionOptions.push_back(
                 {row,
                  [&table, &dirty, range]() {

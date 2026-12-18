@@ -45,7 +45,21 @@ new_end = """#if defined(ESP_MOSAICO_V12)
 #else
     DELAY, 10};
 #endif"""
-for old, new in ((old_delay, new_delay), (old_page, new_page), (old_end, new_end)):
+# Set the normal brightness and full 480 x 480 window before turning the
+# panel on. 0x01df is the inclusive last column/row in the Mosaico BSP.
+old_on = """    WRITE_C8_D8, CO5300_W_WDBRIGHTNESSVALHBM, 0xFF,
+    WRITE_COMMAND_8, CO5300_C_DISPON, // Display ON
+    WRITE_C8_D8, CO5300_W_WDBRIGHTNESSVALNOR, 0xBF, // Brightness adjustment"""
+new_on = """#if defined(ESP_MOSAICO_V12)
+    WRITE_C8_D8, CO5300_W_WDBRIGHTNESSVALNOR, 0xFF,
+    WRITE_C8_D8, CO5300_W_WDBRIGHTNESSVALHBM, 0xFF,
+    WRITE_C8_BYTES, CO5300_W_CASET, 4, 0x00, 0x00, 0x01, 0xDF,
+    WRITE_C8_BYTES, CO5300_W_PASET, 4, 0x00, 0x00, 0x01, 0xDF,
+    WRITE_COMMAND_8, CO5300_C_DISPON,
+#else
+""" + old_on + """
+#endif"""
+for old, new in ((old_delay, new_delay), (old_page, new_page), (old_on, new_on), (old_end, new_end)):
     # Each replacement retains the original line for other boards. Replacing
     # that line again would duplicate the power commands on every rebuild.
     if new in content:
