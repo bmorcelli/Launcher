@@ -207,14 +207,24 @@ void setTftDisplay(int x, int y, uint16_t fc, int size, uint16_t bg) {
 ** Function name: TouchFooter
 ** Description:   Draw touch screen footer
 ***************************************************************************************/
+#ifdef ESP_MOSAICO_V12
+void drawMosaicoEsc() {
+    tft->setTextColor(ALCOLOR, BGCOLOR);
+    tft->setTextSize(_fm);
+    tft->drawRightString("[ESC]", tftWidth - RES - 6, 3, 1);
+}
+#endif
+
 void TouchFooter(uint16_t color) {
 #if defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
-    tft->drawRoundRect(5 + RES, tftHeight + 2, tftWidth - 10 - 2 * RES, (_fm * LH + 4), 5, color);
+    const int height = TOUCH_FOOTER_HEIGHT > _fm * LH + 4 ? TOUCH_FOOTER_HEIGHT - 14 : _fm * LH + 4;
+    const int textY = tftHeight + 2 + (height - _fm * LH) / 2;
+    tft->drawRoundRect(5 + RES, tftHeight + 2, tftWidth - 10 - 2 * RES, height, 5, color);
     tft->setTextColor(color);
     tft->setTextSize(_fm);
-    tft->drawString("<<<", 11 + RES, tftHeight + 4);
-    tft->drawCentreString("SEL", tftWidth / 2, tftHeight + 4, 1);
-    tft->drawRightString(">>>", tftWidth - (RES + 11), tftHeight + 4, 1);
+    tft->drawString("<<<", 11 + RES, textY);
+    tft->drawCentreString("SEL", tftWidth / 2, textY, 1);
+    tft->drawRightString(">>>", tftWidth - (RES + 11), textY, 1);
 #endif
 }
 
@@ -224,12 +234,14 @@ void TouchFooter(uint16_t color) {
 ***************************************************************************************/
 void TouchFooter2(uint16_t color) {
 #if defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
-    tft->drawRoundRect(5 + RES, tftHeight + 2, tftWidth - 10 - 2 * RES, (_fm * LH + 4), 5, color);
+    const int height = TOUCH_FOOTER_HEIGHT > _fm * LH + 4 ? TOUCH_FOOTER_HEIGHT - 14 : _fm * LH + 4;
+    const int textY = tftHeight + 2 + (height - _fm * LH) / 2;
+    tft->drawRoundRect(5 + RES, tftHeight + 2, tftWidth - 10 - 2 * RES, height, 5, color);
     tft->setTextColor(color);
     tft->setTextSize(_fm);
-    tft->drawString("<<", 11 + RES, tftHeight + 4);
-    tft->drawCentreString("LAUNCHER", tftWidth / 2, tftHeight + 4, 1);
-    tft->drawRightString(">>", tftWidth - (RES + 11), tftHeight + 4, 1);
+    tft->drawString("<<", 11 + RES, textY);
+    tft->drawCentreString("LAUNCHER", tftWidth / 2, textY, 1);
+    tft->drawRightString(">>", tftWidth - (RES + 11), textY, 1);
 #endif
 }
 
@@ -685,12 +697,21 @@ Opt_Coord drawOptions(
     if (index >= arraySize) index = arraySize - 1;
 
     int lineHeight = _fm * LH;
+#ifdef ESP_MOSAICO_V12
+    // Keep Launcher's own list and font, giving each touch row a 40 px pitch.
+    const int rowSpacing = 16;
+#else
     const int rowSpacing = 4;
+#endif
     const int paddingTop = 4;
     const int paddingBottom = 4;
     const int paddingSide = 4;
 
+#ifdef ESP_MOSAICO_V12
+    int contentWidth = border ? tftWidth - 48 : tftWidth - 4;
+#else
     int contentWidth = border ? static_cast<int>(tftWidth * 0.8f) : tftWidth - 4;
+#endif
     if (contentWidth < 1) contentWidth = tftWidth;
     int boxX = border ? (tftWidth - contentWidth) / 2 : 2;
 
@@ -822,6 +843,11 @@ Opt_Coord drawOptions(
     tft->setTextSize(_fm);
 
     if (!partialRedraw) {
+#ifdef ESP_MOSAICO_V12
+        // Hide the previous screen around the list, including between pages.
+        tft->fillScreen(bgcolor);
+        if (border) drawMosaicoEsc();
+#endif
         if (border) {
             if (firstItemSelected) tft->fillRoundRect(boxX, boxY, contentWidth, contentHeight, 5, bgcolor);
             tft->drawRoundRect(boxX, boxY, contentWidth, contentHeight, 5, fgcolor);
@@ -853,7 +879,12 @@ Opt_Coord drawOptions(
         }
 
         MenuOptions navItem("", isUp ? "-" : "+", nullptr, true, false);
+#ifdef ESP_MOSAICO_V12
+        navItem.setCoords(boxX + paddingSide, rowTop - (rowIndex ? 8 : 0), lineWidth,
+                          lineHeight + (rowIndex ? rowSpacing : 8));
+#else
         navItem.setCoords(boxX + paddingSide, rowTop, lineWidth, lineHeight + rowSpacing);
+#endif
         t_menu.push_back(navItem);
 
         rowIndex++;
@@ -927,17 +958,39 @@ Opt_Coord drawOptions(
         int labelCharLimit = labelWidth / charWidth;
         if (labelCharLimit < 1) labelCharLimit = 1;
 
+#ifdef ESP_MOSAICO_V12
+        // Keep the full-size touch row. Use Launcher's smaller font when it
+        // lets a long label fit without having to wait for it to scroll.
+        int labelY = rowTop;
+        const int length = opt[optionIndex].label.length();
+        if (length > labelCharLimit && length * LW * _fp <= labelWidth) {
+            tft->setTextSize(_fp);
+            labelY += (lineHeight - LH * _fp) / 2;
+            labelCharLimit = labelWidth / (LW * _fp);
+        }
+        ++labelCharLimit; // snprintf and the marquee both reserve one byte for NUL.
+#else
+        const int labelY = rowTop;
+#endif
         char txt[labelCharLimit];
         snprintf(txt, sizeof(txt), "%-*s", labelCharLimit, opt[optionIndex].label.c_str());
 
         if (rowNeedsPaint) {
-            tft->setCursor(labelX, rowTop);
+            tft->setCursor(labelX, labelY);
             tft->setTextColor(color, bgcolor);
             tft->print(txt);
         }
+#ifdef ESP_MOSAICO_V12
+        tft->setTextSize(_fm);
+#endif
 
         MenuOptions optItem(String(optionIndex), "", nullptr, true, optionIndex == index);
+#ifdef ESP_MOSAICO_V12
+        optItem.setCoords(rowLeft, rowTop - (!rowIndex ? 0 : 8),
+                          lineWidth - escWidth, lineHeight + rowSpacing - (!rowIndex ? 8 : 0));
+#else
         optItem.setCoords(labelX, rowTop, 0 > labelWidth ? 0 : labelWidth, lineHeight + rowSpacing);
+#endif
         t_menu.push_back(optItem);
 
         if (optionIndex == index) {
@@ -1059,6 +1112,13 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
 
         if (i == index) {
             // Selected item
+#ifdef ESP_MOSAICO_V12
+            // Clear the two exposed corners of the old inset outline.
+            if (!fullRedraw) {
+                tft->fillRect(x + w - 12, y, 12, 12, BGCOLOR);
+                tft->fillRect(x, y + h - 12, 12, 12, BGCOLOR);
+            }
+#endif
             tft->fillRoundRect(x + 6, y + 6, w - 6, h - 6, 5, DARKGREY);
             tft->fillRoundRect(x, y, w - 6, h - 6, 5, selectedColor);
             tft->setTextColor(BGCOLOR, selectedColor);
@@ -1079,9 +1139,10 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
                     drawH = h;
                 }
             }
-            // Clear residue from previous selected state: top-left (button) and bottom-right (shadow)
-            tft->fillRect(x, y, 4, 4, BGCOLOR);
-            tft->fillRect(x + w - 4, y + h - 4, 4, 4, BGCOLOR);
+            // Cover the full six-pixel selection offset at both corners.
+            // The rounded outlines below leave gaps in the fifth and sixth pixels.
+            tft->fillRect(x, y, 6, 6, BGCOLOR);
+            tft->fillRect(x + w - 6, y + h - 6, 6, 6, BGCOLOR);
             // Non-selected item
             tft->drawRoundRect(drawX, drawY, drawW, drawH, 5, BGCOLOR);
             tft->drawRoundRect(drawX + 1, drawY + 1, drawW - 2, drawH - 2, 5, BGCOLOR);
@@ -1333,7 +1394,9 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
 
 #if defined(HAS_ENCODER) || defined(HAS_TOUCH) || defined(HAS_KEYBOARD)
 #if defined(HAS_TOUCH)
+#if !defined(ESP_MOSAICO_V12)
         if (border == false) EscPress = false;
+#endif
         if (touchPoint.pressed) {
             for (auto item : list) {
                 if (item.contain(touchPoint.x, touchPoint.y)) {
@@ -1350,7 +1413,13 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
                         }
                         break;
                     } else {
-                        if (index == item.name.toInt()) SelPress = true;
+                        bool activate = index == item.name.toInt();
+#ifdef ESP_MOSAICO_V12
+                        if (options.size() > 4 && options[2].label == "Orientation" &&
+                            options[3].label.endsWith("Brightness") && item.name.toInt() < 5)
+                            activate = true;
+#endif
+                        if (activate) SelPress = true;
                         else redraw = true;
                         index = item.name.toInt();
                         break;
@@ -1431,6 +1500,9 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
 
 #if defined(HAS_TOUCH)
         if (border == false) {
+#ifdef ESP_MOSAICO_V12
+            if (check(EscPress)) return -1;
+#endif
             if (escRequested || returnToMenu || exit) return -1;
             EscPress = false; // swallow any stray heat-map ESC over the list rows
         } else {
