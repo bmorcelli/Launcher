@@ -6,6 +6,9 @@
 constexpr uint32_t kBtnLongPressMs = 500;
 
 void _setup_gpio() {
+    _fp = 2;
+    _fm = 3;
+    _fg = 4;
     M5.begin();
     M5.BtnA.setDebounceThresh(8);
     M5.BtnB.setDebounceThresh(8);
