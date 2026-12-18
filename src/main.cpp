@@ -252,7 +252,7 @@ void setup() {
             nvsHandle.commit();
         }
     }
-    if(init) ESP.restart();
+    if (init) ESP.restart();
 
 #endif
 
@@ -323,9 +323,10 @@ void setup() {
 #if defined(HAS_RESISTIVE_TOUCH)
     if (!loadTouchCalibration()) calibrateTouch();
 #endif
-    // Gets the config.conf from SD Card and fill out the settings JSON
-    getConfigs();
-    RAM_LOG("after-getConfigs");
+    // The SD Card is not touched before the user enters the Launcher: the boot screen
+    // runs on the NVS copy loaded by getFromNVS(). Once initialized (SPI or SDMMC 1-bit),
+    // some cards can't be switched to another mode by the booted app without a power
+    // cycle. config.conf is loaded at the "Launcher:" label below.
 
     launcherInputLockInit();
     xTaskCreate(
@@ -354,12 +355,11 @@ void setup() {
 #endif
 
 #if defined(USE_CARDKB2) && defined(CARDKB2_SDA) && defined(CARDKB2_SCL)
-    if (sdcardMounted) launcherDelayMs(300);
-    else launcherDelayMs(100);
+    launcherDelayMs(100);
     cardkb2_setup(CARDKB2_SDA, CARDKB2_SCL);
 #endif
 
-    // Init any device specific hardware after TFT+SD+CardKb
+    // Init any device specific hardware after TFT+CardKb (SD is mounted later)
     _late_setup_gpio();
 
     // Start Bootscreen timer
@@ -440,6 +440,9 @@ void setup() {
                 goto Launcher;
             }
 #endif
+            // The boot screen reads the keys' live level (LongPress). In the app picker below, a
+            // set LongPress means Prev is being held, so the list would move or leave on its own.
+            LongPress = false;
             launcherBootInstalledAppOrShowMenu();
             goto Launcher;
         }
@@ -457,6 +460,11 @@ void setup() {
 Launcher:
     RAM_LOG("launcher-label");
     LongPress = false;
+#ifndef HEADLESS // headless loop() calls getConfigs() itself
+    // First SD Card access: gets the config.conf and fills out the settings JSON
+    getConfigs();
+    RAM_LOG("after-getConfigs");
+#endif
     tft->fillScreen(BGCOLOR);
     launcherConsoleFlush();
 #if LED > 0 && defined(HEADLESS)
@@ -557,11 +565,10 @@ void loop() {
                 saveConfigs();
                 first_loop = 1;
             }
-            drawMainMenu(menuItems, index, first_loop);
+            drawMainMenu(menuItems, index, first_loop); // flushes the frame itself
             redraw = false;
             LongPress = false;
             returnToMenu = false;
-            tft->display(false);
             if (first_loop) {
                 first_loop = false;
                 launcherDelayMs(350);

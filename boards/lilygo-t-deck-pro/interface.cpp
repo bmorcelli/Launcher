@@ -152,9 +152,14 @@ void _setup_gpio() {
     launcherGpioOutput(BOARD_A7682E_PWRKEY);
     launcherGpioWrite(BOARD_KEYBOARD_LED, LOW);
     launcherGpioWrite(BOARD_MOTOR_PIN, LOW);
-    launcherGpioWrite(BOARD_6609_EN, HIGH);
+    // Keep GSM modem powered off. We don't need it, and we don't want
+    // it to register to network and confuse people trying to call
+    // us. Additionally, on Max variant, this has different meaning
+    // and it controls display backlight.
+    launcherGpioWrite(BOARD_6609_EN, LOW);
     launcherGpioWrite(BOARD_LORA_EN, HIGH);
-    launcherGpioWrite(BOARD_GPS_EN, HIGH);
+    // We don't need GPS, keep it powered off.
+    launcherGpioWrite(BOARD_GPS_EN, LOW);
     launcherGpioWrite(BOARD_A7682E_PWRKEY, HIGH);
 
     // Same bus the e-paper hangs off; the pins are the board's TFT_* flags.

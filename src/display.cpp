@@ -24,6 +24,12 @@ tft_display *tft = new tft_display();
 ** Description:   Scroll large texts into screen
 ***************************************************************************************/
 void displayScrollingText(const String &text, Opt_Coord &coord) {
+#if defined(E_PAPER_NO_TEXT_SCROLL)
+    // Each scroll step is a panel refresh on e-paper; labels are already cut to the row.
+    (void)text;
+    (void)coord;
+    return;
+#endif
     int len = text.length();
     static String displayText = "";
     static int i = 0;
@@ -1367,13 +1373,14 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
                 LongPressTmp = launcherMillis();
             }
             if (LongPress && launcherMillis() - LongPressTmp < 700) {
-                if (!PrevPress) {
+                if (!launcherKeyHeld(PrevPress)) {
                     AnyKeyPress = false;
                     if (index == 0) index = options.size() - 1;
                     else if (index > 0) index--;
                     LongPress = false;
                     redraw = true;
                 }
+#if !defined(E_PAPER_DISPLAY) // e-paper would only show it after a refresh; it would linger in the buffer
                 if (launcherMillis() - LongPressTmp > 200)
                     tft->drawArc(
                         tftWidth / 2,
@@ -1385,12 +1392,19 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
                         FGCOLOR - 0x1111,
                         BGCOLOR
                     );
+#endif
                 if (launcherMillis() - LongPressTmp > 700) { // longpress detected to exit
                     LongPress = false;
                     check(PrevPress);
-                    exit = true;
-                    break;
+                    return -1; // like Esc: callers that loop while the index is >= 0 must stop
                 } else goto WAITING;
+            } else if (LongPress) {
+                // Held past 700 ms between two passes. The check above only catches it while the
+                // arc is being drawn, so a fast pass (e-paper draws into RAM) never left the list
+                // and Prev stayed dead until something cleared LongPress.
+                LongPress = false;
+                check(PrevPress);
+                return -1;
             }
         }
 #if defined(HAS_5_BUTTONS) || defined(USE_CARDKB2)
