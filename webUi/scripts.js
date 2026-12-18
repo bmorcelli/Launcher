@@ -933,9 +933,23 @@ function pmanDiscard() {
     partitionsPost({ action: 'discard' }, () => loadPartitions());
 }
 function pmanBackup(label) {
-    partitionsPost({ action: 'backup', label }, (xhr) => {
-        const res = JSON.parse(xhr.responseText);
-        _("status").innerHTML = 'Backup saved: ' + res.path;
+    httpRequest("GET", "/partitions?list=backups&label=" + encodeURIComponent(label), {
+        onload: (xhr) => {
+            let overwrite = false;
+            if (xhr.status === 200) {
+                const list = (JSON.parse(xhr.responseText).backups) || [];
+                if (list.some((b) => b.path === `/bkp/${label}.bin`)) {
+                    if (!confirm(`Backup file "/bkp/${label}.bin" already exists.\n\nOverwrite it?`)) return;
+                    overwrite = true;
+                }
+            }
+            const params = { action: 'backup', label };
+            if (overwrite) params.overwrite = 1;
+            partitionsPost(params, (xhr) => {
+                const res = JSON.parse(xhr.responseText);
+                _("status").innerHTML = 'Backup saved: ' + res.path;
+            });
+        }
     });
 }
 function pmanRestore(label) {

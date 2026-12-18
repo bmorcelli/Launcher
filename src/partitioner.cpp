@@ -54,7 +54,7 @@ bool confirmAction(const String &message) {
         {"Confirm", [&]() { confirmed = true; } },
         {"Cancel",  [&]() { confirmed = false; }},
     };
-    displayRedStripe(message);
+    displayRedStripe(message, getComplementaryColor(BGCOLOR), ALCOLOR, true, 8);
     loopOptions(confirmOptions);
     return confirmed;
 }
@@ -993,10 +993,14 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
 
     String output = outputPath;
     output += ".bin";
-    int i = 0;
-    while (SDM.exists(output)) {
-        i++;
-        output = String(outputPath) + String(i) + ".bin";
+    if (partition->type == ESP_PARTITION_TYPE_APP && SDM.exists(output)) {
+        if (!confirmAction("Overwrite existing file?")) return;
+    } else {
+        int i = 0;
+        while (SDM.exists(output)) {
+            i++;
+            output = String(outputPath) + String(i) + ".bin";
+        }
     }
 
     File outputFile = SDM.open(output.c_str(), FILE_WRITE, true);
