@@ -244,6 +244,22 @@
             "link": "https://www.seeedstudio.com/Seeed-Studio-XIAO-ESP32C5-p-6609.html?sensecap_affiliate=dhriNBA&referring_service=link",
             "family": "ESP32-C5",
             "id": "headless-xiao-esp32c5-8mb"
+        },
+        {
+            "display": true,
+            "name": "MeshPager X2",
+            "description": "",
+            "link": "https://wiki.seeedstudio.com/pt-br/meshpager_x2_intro/",
+            "family": "ESP32-S3",
+            "id": "seeedstudio-meshpager-x2"
+        },
+        {
+            "display": true,
+            "name": "SenseCAP Watcher W1-A",
+            "description": "",
+            "link": "https://www.seeedstudio.com/SenseCAP-Watcher-XIAOZHI-EN-p-6532.html?sensecap_affiliate=dhriNBA&referring_service=link",
+            "family": "ESP32-S3",
+            "id": "seeedstudio-watcher-w1a"
         }
     ],
     "CYD": [
