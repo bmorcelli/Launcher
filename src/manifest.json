@@ -173,6 +173,14 @@
             "link": "https://shop.m5stack.com/products/m5stack-stopwatch-w-m5stamps3?ref=Pirata",
             "family": "ESP32-S3",
             "id": "m5stack-stopwatch"
+        },
+        {
+            "display": true,
+            "name": "Chain Captain",
+            "description": "",
+            "link": "https://shop.m5stack.com/products/chain-captain-dev-kit-esp32-s3?ref=Pirata",
+            "family": "ESP32-S3",
+            "id": "m5stack-chain-captain"
         }
     ],
     "Headless": [
