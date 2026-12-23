@@ -42,8 +42,16 @@
 inline int16_t panelWidth() { return displayConfig.width; }
 inline int16_t panelHeight() { return displayConfig.height; }
 
+// Touch boards with a footer: the height reserved below tftHeight for the
+// <<< SEL >>> footer (default: one text line). Large panels raise it for a
+// finger-sized target without growing the UI font.
 #ifndef TOUCH_FOOTER_HEIGHT
-    #define TOUCH_FOOTER_HEIGHT (_fm * LH + 4)
+#define TOUCH_FOOTER_HEIGHT (_fm * LH + 4)
+#endif
+// Gap between drawOptions rows; each row's touch target covers half of the gap
+// above and below it. Large touch panels raise it.
+#ifndef TOUCH_ROW_SPACING
+#define TOUCH_ROW_SPACING 4
 #endif
 
 // Declaração dos objetos TFT
@@ -107,6 +115,7 @@ struct Opt_Coord {
     uint16_t boxH = 0;
     uint16_t fgcolor = FGCOLOR;
     uint16_t bgcolor = BGCOLOR;
+    uint8_t textSize = 0; // font the label was drawn in (0: the current one)
 };
 void displayScrollingText(const String &text, Opt_Coord &coord);
 
@@ -139,9 +148,8 @@ std::vector<MenuOptions> &launcherBootAppShortcuts();
 
 void TouchFooter(uint16_t color = FGCOLOR);
 
-#ifdef ESP_MOSAICO_V12
-void drawMosaicoEsc();
-#endif
+// "[ESC]" in the top-right corner, over the touch Esc area (touchHeatMap).
+void drawTouchEsc();
 
 void TouchFooter2(uint16_t color = FGCOLOR);
 
@@ -162,6 +170,8 @@ int roundHalfChord(int y);       // half the visible width at row y
 int roundBandHalf(int y, int h); // same, for the narrower end of rows y..y+h
 bool roundBackHit(int x, int y); // the top band every round screen uses as Back
 void roundBackButton(uint16_t fg, uint16_t bg);
+bool roundSelectHit(int x, int y); // the bottom band, Select where roundSelectButton is drawn
+void roundSelectButton(uint16_t fg, uint16_t bg);
 void roundScreenFrame(uint16_t color);
 void roundCentreLine(const String &s, int y, uint8_t size, uint16_t fg, uint16_t bg);
 void roundDrawMainMenu(std::vector<MenuOptions> &opt, int index, bool full);

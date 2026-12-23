@@ -18,7 +18,7 @@ namespace {
 constexpr int kAiButton = 7;
 constexpr int kBootButton = 61;
 constexpr int kTouchIrq = 6;
-constexpr int kRailEnable = 60; // active low
+constexpr int kRailEnable = 60;                   // active low
 constexpr gpio_num_t kPowerRequest = GPIO_NUM_57; // shares the active-low POWER switch
 const DeviceButtons buttonCfg{kAiButton};
 const DeviceButtons bootButtonCfg{kBootButton};
@@ -43,8 +43,8 @@ bool touchWrite(uint16_t reg, bool ack = false) {
 bool touchRead(uint16_t reg, uint8_t *data, size_t len) {
     size_t count = 0;
     // The BSP writes the 16-bit address with STOP, then reads one burst.
-    return touchWrite(reg) &&
-           i2cRead(kWireBus, kTouchAddress, data, len, kTransferMs, &count) == ESP_OK && count == len;
+    return touchWrite(reg) && i2cRead(kWireBus, kTouchAddress, data, len, kTransferMs, &count) == ESP_OK &&
+           count == len;
 }
 
 bool startTouch() {
@@ -91,7 +91,8 @@ void pollTouch() {
     // An ACK-only response or an incomplete frame carries no new sample.
     if (frame[0] == 0xAB) return;
     if (frame[6] != 0xAB) {
-        for (unsigned i = 0; i < 7; ++i) if (frame[i] != 0) return;
+        for (unsigned i = 0; i < 7; ++i)
+            if (frame[i] != 0) return;
         held = false;
         return;
     }
@@ -106,10 +107,22 @@ void pollTouch() {
         if (x >= TFT_WIDTH || y >= TFT_HEIGHT || (held && (wakeOnly || !LongPress))) return;
         LTouchPoint point;
         switch (rotation & 3) {
-            case 1: point.x = TFT_HEIGHT - 1 - y; point.y = x; break;
-            case 2: point.x = TFT_WIDTH - 1 - x; point.y = TFT_HEIGHT - 1 - y; break;
-            case 3: point.x = y; point.y = TFT_WIDTH - 1 - x; break;
-            default: point.x = x; point.y = y; break;
+            case 1:
+                point.x = TFT_HEIGHT - 1 - y;
+                point.y = x;
+                break;
+            case 2:
+                point.x = TFT_WIDTH - 1 - x;
+                point.y = TFT_HEIGHT - 1 - y;
+                break;
+            case 3:
+                point.x = y;
+                point.y = TFT_WIDTH - 1 - x;
+                break;
+            default:
+                point.x = x;
+                point.y = y;
+                break;
         }
         held = true;
         wakeOnly = !hal_touch_apply(point);
@@ -154,7 +167,6 @@ void _post_setup_gpio() {
     touchReady = startTouch();
     if (!touchReady) launcherConsolePrintln("Mosaico touch unavailable, retrying");
 }
-
 
 void _setBrightness(uint8_t percent) {
     auto *panel = static_cast<Arduino_CO5300 *>(tft->outputDriver());

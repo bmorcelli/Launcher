@@ -131,6 +131,22 @@ void roundBackButton(uint16_t fg, uint16_t bg) {
     roundLine("< Back", rCx(), y, _fp, dimColor(fg), bg);
 }
 
+// Bottom band twin of the back button: a "Select" pill for screens (the bordered
+// loopOptions box) that leave the bottom of the circle free.
+bool roundSelectHit(int x, int y) {
+    (void)x;
+    return y > tftHeight - rTopH();
+}
+
+void roundSelectButton(uint16_t fg, uint16_t bg) {
+    const int y = tftHeight - rTopH() + 8, h = LH * _fp + 8, hw = 4 * LW * _fp;
+    tft->fillRect(rCx() - rR() / 2, tftHeight - rTopH(), rR(), rTopH(), bg);
+    tft->fillRoundRect(rCx() - hw, y, 2 * hw, h, h / 2, fg);
+    tft->setTextSize(_fp);
+    tft->setTextColor(bg, fg);
+    tft->drawCentreString("Select", rCx(), y + 4, 1);
+}
+
 void roundScreenFrame(uint16_t color) {
     tft->drawCircle(rCx(), rCy(), rR() - 2, color);
     tft->drawCircle(rCx(), rCy(), rR() - 3, color);
@@ -329,11 +345,11 @@ Opt_Coord roundDrawOptions(
     tft->fillRect(cx - R / 2, cntY, R, LH * _fp, bg);
     roundLine(String(index + 1) + "/" + String(n), cx, cntY, _fp, dimColor(fg), bg);
 
-    if (n > rows) { // scroll thumb on the right rim (drawArc: 270 = 3 o'clock)
-        const int a0 = 235, sweep = 70;
+    if (n > rows) {                     // scroll thumb on the right rim (drawArc: 270 = 3 o'clock, clockwise)
+        const int a0 = 235, sweep = 70; // 235 is the top of the rim segment, 305 the bottom
         int th = sweep * rows / n;
         if (th < 6) th = 6;
-        const int pos = a0 + sweep - th - (sweep - th) * index / (n - 1);
+        const int pos = a0 + (sweep - th) * index / (n - 1); // first item at the top
         roundArc(R - 3, R - 8, a0 - 2, a0 + sweep + 2, bg);
         roundArc(R - 5, R - 6, a0, a0 + sweep, dimColor(dimColor(fg)));
         roundArc(R - 3, R - 8, pos, pos + th, fg);

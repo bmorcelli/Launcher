@@ -47,6 +47,8 @@ void displayScrollingText(const String &text, Opt_Coord &coord) {
         // Text fits within limit, no scrolling needed
         return;
     } else if (launcherMillis() > _lastmillis + deadTime) {
+        const uint8_t prevSize = tft->getTextSize();
+        if (coord.textSize) tft->setTextSize(coord.textSize); // scroll in the label's own font
         String scrollingPart =
             displayText.substring(i, i + (coord.size - 1)); // Display charLimit characters at a time
         tft->fillRect(
@@ -70,6 +72,7 @@ void displayScrollingText(const String &text, Opt_Coord &coord) {
         if (i == 1) _lastmillis = launcherMillis() + 1000;
 #endif
 
+        tft->setTextSize(prevSize);
         tft->display(false);
     }
 }
@@ -218,13 +221,13 @@ void setTftDisplay(int x, int y, uint16_t fc, int size, uint16_t bg) {
 ** Function name: TouchFooter
 ** Description:   Draw touch screen footer
 ***************************************************************************************/
-#ifdef ESP_MOSAICO_V12
-void drawMosaicoEsc() {
+void drawTouchEsc() {
+#if defined(HAS_TOUCH) && !defined(LAUNCHER_ROUND_DISPLAY) // round: the top band is Back
     tft->setTextColor(ALCOLOR, BGCOLOR);
     tft->setTextSize(_fm);
     tft->drawRightString("[ESC]", tftWidth - RES - 6, 3, 1);
-}
 #endif
+}
 
 void TouchFooter(uint16_t color) {
 #if defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
@@ -741,21 +744,12 @@ Opt_Coord drawOptions(
     if (index >= arraySize) index = arraySize - 1;
 
     int lineHeight = _fm * LH;
-#ifdef ESP_MOSAICO_V12
-    // Keep Launcher's own list and font, giving each touch row a 40 px pitch.
-    const int rowSpacing = 16;
-#else
-    const int rowSpacing = 4;
-#endif
+    const int rowSpacing = TOUCH_ROW_SPACING;
     const int paddingTop = 4;
     const int paddingBottom = 4;
     const int paddingSide = 4;
 
-#ifdef ESP_MOSAICO_V12
-    int contentWidth = border ? tftWidth - 48 : tftWidth - 4;
-#else
     int contentWidth = border ? static_cast<int>(tftWidth * 0.8f) : tftWidth - 4;
-#endif
     if (contentWidth < 1) contentWidth = tftWidth;
     int boxX = border ? (tftWidth - contentWidth) / 2 : 2;
 
@@ -764,6 +758,10 @@ Opt_Coord drawOptions(
     if (border) { // as tall as the box can be with its corners still inside the circle
         const int r = (tftWidth < tftHeight ? tftWidth : tftHeight) / 2, hw = contentWidth / 2 + 4;
         availableHeight = 2 * static_cast<int>(sqrtf(static_cast<float>(r * r - hw * hw))) - 8;
+#if defined(HAS_TOUCH) // and clear of the Back / Select bands (roundBackButton, roundSelectButton)
+        const int bands = tftHeight - 2 * (r * 3 / 10) - 8;
+        if (availableHeight > bands) availableHeight = bands;
+#endif
     }
 #endif
     int minHeight = lineHeight + paddingTop + paddingBottom;
@@ -893,10 +891,14 @@ Opt_Coord drawOptions(
     tft->setTextSize(_fm);
 
     if (!partialRedraw) {
-#ifdef ESP_MOSAICO_V12
-        // Hide the previous screen around the list, including between pages.
-        tft->fillScreen(bgcolor);
-        if (border) drawMosaicoEsc();
+        if (border) drawTouchEsc();
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+        if (border) { // no [ESC] corner or footer on a circle: tap targets above and below the box
+            tft->fillScreen(bgcolor); // what the previous screen leaves around the box reads as clutter
+            roundBackButton(fgcolor, bgcolor);
+            roundSelectButton(fgcolor, bgcolor);
+            tft->setTextSize(_fm); // the rows below are measured in the current font
+        }
 #endif
         if (border) {
             if (firstItemSelected) tft->fillRoundRect(boxX, boxY, contentWidth, contentHeight, 5, bgcolor);
@@ -929,12 +931,13 @@ Opt_Coord drawOptions(
         }
 
         MenuOptions navItem("", isUp ? "-" : "+", nullptr, true, false);
-#ifdef ESP_MOSAICO_V12
-        navItem.setCoords(boxX + paddingSide, rowTop - (rowIndex ? 8 : 0), lineWidth,
-                          lineHeight + (rowIndex ? rowSpacing : 8));
-#else
-        navItem.setCoords(boxX + paddingSide, rowTop, lineWidth, lineHeight + rowSpacing);
-#endif
+        // The touch target is centred on the row: half the gap above and below.
+        navItem.setCoords(
+            boxX + paddingSide,
+            rowTop - (rowIndex ? rowSpacing / 2 : 0),
+            lineWidth,
+            lineHeight + (rowIndex ? rowSpacing : rowSpacing / 2)
+        );
         t_menu.push_back(navItem);
 
         rowIndex++;
@@ -952,8 +955,8 @@ Opt_Coord drawOptions(
             tft->fillRect(rowLeft, rowTop - rowSpacing, lineWidth, rowSpacing, bgcolor);
         int prefixWidth = 0;
         int cursorX = rowLeft;
+        int escWidth = 0; // the [ESC] label's share of the first row (touch only)
 #ifdef HAS_TOUCH
-        int escWidth = 0;
         bool showEscLabel = (!border && i == 0);
 #endif
 #ifdef HAS_TOUCH
@@ -1008,20 +1011,17 @@ Opt_Coord drawOptions(
         int labelCharLimit = labelWidth / charWidth;
         if (labelCharLimit < 1) labelCharLimit = 1;
 
-#ifdef ESP_MOSAICO_V12
-        // Keep the full-size touch row. Use Launcher's smaller font when it
-        // lets a long label fit without having to wait for it to scroll.
+        // ShrinkToFit (CFG): a label too long for the row font uses the smaller one,
+        // scrolling in it (displayScrollingText) when it still does not fit.
         int labelY = rowTop;
-        const int length = opt[optionIndex].label.length();
-        if (length > labelCharLimit && length * LW * _fp <= labelWidth) {
+        uint8_t labelSize = _fm;
+        if (ShrinkToFit && static_cast<int>(opt[optionIndex].label.length()) > labelCharLimit && _fp < _fm) {
+            labelSize = _fp;
             tft->setTextSize(_fp);
             labelY += (lineHeight - LH * _fp) / 2;
             labelCharLimit = labelWidth / (LW * _fp);
         }
         ++labelCharLimit; // snprintf and the marquee both reserve one byte for NUL.
-#else
-        const int labelY = rowTop;
-#endif
         char txt[labelCharLimit];
         snprintf(txt, sizeof(txt), "%-*s", labelCharLimit, opt[optionIndex].label.c_str());
 
@@ -1030,23 +1030,23 @@ Opt_Coord drawOptions(
             tft->setTextColor(color, bgcolor);
             tft->print(txt);
         }
-#ifdef ESP_MOSAICO_V12
         tft->setTextSize(_fm);
-#endif
 
         MenuOptions optItem(String(optionIndex), "", nullptr, true, optionIndex == index);
-#ifdef ESP_MOSAICO_V12
-        optItem.setCoords(rowLeft, rowTop - (!rowIndex ? 0 : 8),
-                          lineWidth - escWidth, lineHeight + rowSpacing - (!rowIndex ? 8 : 0));
-#else
-        optItem.setCoords(labelX, rowTop, 0 > labelWidth ? 0 : labelWidth, lineHeight + rowSpacing);
-#endif
+        // The whole row bar the [ESC] label, centred like the nav lines.
+        optItem.setCoords(
+            rowLeft,
+            rowTop - (rowIndex ? rowSpacing / 2 : 0),
+            lineWidth - escWidth,
+            lineHeight + (rowIndex ? rowSpacing : rowSpacing / 2)
+        );
         t_menu.push_back(optItem);
 
         if (optionIndex == index) {
             coord.x = labelX;
-            coord.y = rowTop;
+            coord.y = labelY;
             coord.size = labelCharLimit;
+            coord.textSize = labelSize;
             coord.fgcolor = color;
             coord.bgcolor = bgcolor;
         }
@@ -1167,13 +1167,11 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
 
         if (i == index) {
             // Selected item
-#ifdef ESP_MOSAICO_V12
             // Clear the two exposed corners of the old inset outline.
             if (!fullRedraw) {
                 tft->fillRect(x + w - 12, y, 12, 12, BGCOLOR);
                 tft->fillRect(x, y + h - 12, 12, 12, BGCOLOR);
             }
-#endif
             tft->fillRoundRect(x + 6, y + 6, w - 6, h - 6, 5, DARKGREY);
             tft->fillRoundRect(x, y, w - 6, h - 6, 5, selectedColor);
             tft->setTextColor(BGCOLOR, selectedColor);
@@ -1506,11 +1504,16 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
 
 #if defined(HAS_ENCODER) || defined(HAS_TOUCH) || defined(HAS_KEYBOARD)
 #if defined(HAS_TOUCH)
-
-#if !(defined(LAUNCHER_ROUND_DISPLAY) || defined(ESP_MOSAICO_V12))
-    if (border == false) EscPress = false;
-#endif
+        // touchHeatMap only raises Esc from the [ESC] corner, never from list rows,
+        // so it is kept for borderless lists too.
         if (touchPoint.pressed) {
+#if defined(LAUNCHER_ROUND_DISPLAY)
+            // A box that does not fill the circle has Back / Select bands around it.
+            if (border) {
+                if (roundBackHit(touchPoint.x, touchPoint.y)) EscPress = true;
+                else if (roundSelectHit(touchPoint.x, touchPoint.y)) SelPress = true;
+            }
+#endif
             for (auto item : list) {
                 if (item.contain(touchPoint.x, touchPoint.y)) {
                     resetGlobals();
@@ -1526,13 +1529,7 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
                         }
                         break;
                     } else {
-                        bool activate = index == item.name.toInt();
-#ifdef ESP_MOSAICO_V12
-                        if (options.size() > 4 && options[2].label == "Orientation" &&
-                            options[3].label.endsWith("Brightness") && item.name.toInt() < 5)
-                            activate = true;
-#endif
-                        if (activate) SelPress = true;
+                        if (index == item.name.toInt()) SelPress = true;
                         else redraw = true;
                         index = item.name.toInt();
                         break;
@@ -1612,23 +1609,9 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
         }
 
 #if defined(HAS_TOUCH)
-#if defined(LAUNCHER_ROUND_DISPLAY)
-        if (escRequested) return -1;
+        if (escRequested) return -1; // the [ESC] item of a borderless list
+#endif
         if (check(EscPress) || returnToMenu || exit) return -1;
-#else
-        if (border == false) {
-#ifdef ESP_MOSAICO_V12
-            if (check(EscPress)) return -1;
-#endif
-            if (escRequested || returnToMenu || exit) return -1;
-            EscPress = false; // swallow any stray heat-map ESC over the list rows
-        } else {
-            if (check(EscPress) || returnToMenu || exit) return -1;
-        }
-#endif
-#else
-        if (check(EscPress) || returnToMenu || exit) return -1;
-#endif
     }
 
 #if defined(E_PAPER_DISPLAY) && defined(USE_M5GFX)

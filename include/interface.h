@@ -62,9 +62,11 @@ void checkReboot();
 /*********************************************************************
 ** Function: touchHeatMap
 ** Location: utils.cpp
-** Touchscreen Mapping, include this function after reading the touchPoint
+** Touchscreen Mapping, include this function after reading the touchPoint.
+** Returns true when the touch landed on the footer: a navigation key only,
+** which callers should not also publish as a touchPoint.
 **********************************************************************/
-void touchHeatMap(struct LTouchPoint t);
+bool touchHeatMap(struct LTouchPoint t);
 
 #include <globals.h>
 #endif

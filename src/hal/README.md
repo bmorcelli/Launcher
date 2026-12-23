@@ -132,9 +132,12 @@ API:
   hardware.
 - `hal_touch_apply(t, wakeUp = true)` — wakes the screen (swallowing this
   press as the wake-up tap, same convention as every other input source)
-  and publishes the point to `touchPoint`/`touchHeatMap()`. Returns `false`
-  if `InputHandler()` should return immediately instead of processing the
-  point further.
+  and runs `touchHeatMap()`: a touch on the footer (`y >= tftHeight`)
+  becomes only Prev/Sel/Next, anything else is published to `touchPoint`
+  (the top-right `[ESC]` corner also raises Esc). Returns `false` if
+  `InputHandler()` should return immediately instead of processing the
+  point further. Large panels can raise `TOUCH_FOOTER_HEIGHT` (footer) and
+  `TOUCH_ROW_SPACING` (list row gap) for finger-sized targets.
 - `hal_touch_gesture(down, x, y)` (`touch_gesture.h`, built only with
   `LAUNCHER_ROUND_DISPLAY` + `HAS_TOUCH`) — use it *instead of*
   `hal_touch_apply()` on round panels, fed with the raw state every poll

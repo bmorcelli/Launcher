@@ -690,18 +690,12 @@ bool hal_touch_apply(const LTouchPoint &t, bool wakeUp) {
         AnyKeyPress = true;
     }
 
-#if defined(ESP_MOSAICO_V12)
-    // A navigation touch emits exactly one key. Publishing the coordinates
-    // as well can let a Back tap close the next menu after the slider exits.
-    if (t.y >= tftHeight || (t.y < 32 && t.x >= 352)) {
-        touchHeatMap(t);
-        return true;
-    }
-#endif
+    // A footer touch is exactly one navigation key; publishing the point as well
+    // could also hit whatever the next screen draws there.
+    if (touchHeatMap(t)) return true;
     touchPoint.x = t.x;
     touchPoint.y = t.y;
     touchPoint.pressed = true;
-    touchHeatMap(touchPoint);
     return true;
 }
 

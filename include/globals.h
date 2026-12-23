@@ -208,6 +208,8 @@ extern bool onlyBins;
 
 extern bool noDotFiles;
 
+extern bool ShrinkToFit;
+
 extern bool autoBackup;
 
 extern int rotation;

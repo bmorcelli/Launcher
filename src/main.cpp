@@ -88,13 +88,13 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
 #endif
     while (true) {
         checkPowerSaveTime();
-#ifdef ESP_MOSAICO_V12
-        // Allow a tap to survive a redraw. Resume polling as soon as it is consumed.
-        bool pending = touchPoint.pressed || NextPress || PrevPress || SelPress || EscPress;
+        // Hold an unread event for up to 220 ms so a tap or key survives a redraw;
+        // poll again as soon as the UI consumes it. Not while LongPress is set: the
+        // hold detectors (loopSD, loopOptions, launcherSelectHeld) seed SelPress and
+        // need the live state every cycle to see the release in time.
+        const bool pending =
+            !LongPress && (touchPoint.pressed || NextPress || PrevPress || SelPress || EscPress);
         if (!pending || launcherMillis() - timer > 220) {
-#else
-        if (!AnyKeyPress || launcherMillis() - timer > 75) {
-#endif
             // Held across the whole update so _getKeyPress() can never observe (or copy) a
             // half-written KeyStroke. It replaces the old vTaskSuspend() scheme, which could
             // freeze this task inside the allocator and deadlock loopTask - see mykeyboard.h.
@@ -170,6 +170,7 @@ bool DDLB = false;
 int LauncherOnKey = -1;
 bool LauncherKeyLvl = false;
 bool noDotFiles;
+bool ShrinkToFit = true; // long list labels drop to the small font (and scroll in it)
 bool autoBackup = true;
 bool returnToMenu;
 bool update;
@@ -579,10 +580,8 @@ void loop() {
             returnToMenu = false;
             if (first_loop) {
                 first_loop = false;
-#ifndef ESP_MOSAICO_V12
                 launcherDelayMs(350);
                 resetGlobals(); // avoid leaking command after menu is shown
-#endif
             }
         }
 #ifndef E_PAPER_DISPLAY
@@ -597,22 +596,15 @@ void loop() {
             if (drawStatusIcons(false)) tft->display(false);
         }
 
-#if defined(E_PAPER_DISPLAY) || defined(ESP_MOSAICO_V12)
         // Back has no action on the main menu. Consume it so an unread Escape
         // cannot keep the input task from accepting navigation or Select.
         check(EscPress);
-#endif
         if (touchPoint.pressed) {
             int i = 0;
             for (auto item : menuItems) {
                 if (item.contain(touchPoint.x, touchPoint.y)) {
                     resetGlobals();
-                    bool open = i == index;
-#ifdef ESP_MOSAICO_V12
-                    // A single tap opens navigation. Power and installed apps still require confirmation.
-                    open |= i < 4;
-#endif
-                    if (open) {
+                    if (i == index) {
                         item.action();
                         tft->drawPixel(0, 0, 0);
                         tft->fillScreen(BGCOLOR);

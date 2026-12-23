@@ -12,6 +12,7 @@ config.conf JSON structure
       "rot": 1,
       "onlyBins":1,
       "noDotFiles":1,
+      "shrinkToFit":1,
       "bright":100,
       "askSpiffs":1,
       "bootToApp":1,
