@@ -5,9 +5,9 @@
 #include "display.h"
 #include "esp_ota_ops.h"
 #include "esp_task_wdt.h"
+#include "idf/idf_network.h"
 #include "idf/idf_update.h"
 #include "idf/idf_web_server.h"
-#include "idf/idf_wifi.h"
 #include "idf/launcher_platform.h"
 #include "install_shared.h"
 #include "littlefs_patch.h"
@@ -509,6 +509,9 @@ void webUIMyNet() { startWebUi("", 0, false); }
 **  Display options to launch the WebUI
 **********************************************************************/
 void loopOptionsWebUi() {
+#if defined(M5STACK_COREP4X)
+    p4xWebUi();
+#else
     if (!hostedWifiAvailable) {
         displayError("ESP-Hosted unavailable: no WiFi", true);
         return;
@@ -520,6 +523,7 @@ void loopOptionsWebUi() {
     };
 
     loopOptions(options);
+#endif
 }
 
 String humanReadableSize(uint64_t bytes) {
@@ -2195,10 +2199,30 @@ String readLineFromFile(File myFile) {
     return line;
 }
 
+#if defined(M5STACK_COREP4X)
+static String webUiAddresses(bool mode_ap) {
+    String txt;
+    const auto lan = p4xEthernetIp();
+    if (!lan.empty()) txt = "LAN " + String(lan.c_str());
+    if (mode_ap || launcherWifiIsConnected()) {
+        if (txt.length()) txt += "\n";
+        txt += mode_ap ? "AP " : "WiFi ";
+        txt += (mode_ap ? launcherWifiApIp() : launcherWifiLocalIp()).c_str();
+    }
+    if (txt.isEmpty()) txt = "Waiting for network";
+    return txt;
+}
+#endif
+
 void startWebUiLoopCommon(bool mode_ap) {
     String txt;
+#if defined(M5STACK_COREP4X)
+    txt = webUiAddresses(mode_ap);
+    uint32_t lastRefresh = launcherMillis();
+#else
     if (!mode_ap) txt = launcherWifiLocalIp().c_str();
     else txt = launcherWifiApIp().c_str();
+#endif
 
 #if !defined(HEADLESS) || defined(HEADLESS_WITH_TFT)
     displayWebUiInfo(txt);
@@ -2206,8 +2230,10 @@ void startWebUiLoopCommon(bool mode_ap) {
 
     launcherConsolePrintln("Access: http://launcher.local");
     launcherConsolePrintf("IP %s\n", txt.c_str());
+#if !defined(M5STACK_COREP4X)
     launcherConsolePrintf("Usr: %s\n", wui_usr.c_str());
     launcherConsolePrintf("Pwd: %s\n", wui_pwd.c_str());
+#endif
 
 #if !defined(HEADLESS)
     while (!check(SelPress)) {
@@ -2215,6 +2241,17 @@ void startWebUiLoopCommon(bool mode_ap) {
     while (1) {
 #endif
         if (shouldReboot) { return (void)releaseHeapObjectsAndReboot(); }
+#if defined(M5STACK_COREP4X)
+        launcherDelayMs(10);
+        if (launcherMillis() - lastRefresh >= 1000) {
+            lastRefresh = launcherMillis();
+            String next = webUiAddresses(mode_ap);
+            if (next != txt) {
+                txt = next;
+                displayWebUiInfo(txt);
+            }
+        }
+#endif
         if (updateFromSd_var) {
             updateFromSD(fileToCopy);
             updateFromSd_var = false;
@@ -2235,7 +2272,7 @@ void stopWebServerAndWifi() {
     launcherMdnsStop();
     vTaskDelay(pdTICKS_TO_MS(100));
 #if CONFIG_ESP_HOSTED_ENABLED
-    launcherWifiStartSta();
+    if (hostedWifiAvailable) launcherWifiStartSta();
 #else
     launcherWifiStop();
 #endif

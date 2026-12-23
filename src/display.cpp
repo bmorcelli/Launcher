@@ -1,7 +1,7 @@
 #include "display.h"
 #include "app_registry.h"
 #include "cardkb2.h"
-#include "idf/idf_wifi.h"
+#include "idf/idf_network.h"
 #include "idf/launcher_platform.h"
 #include "mykeyboard.h"
 #include "onlineLauncher.h"
@@ -1134,9 +1134,10 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
                     drawH = h;
                 }
             }
-            // Clear residue from previous selected state: top-left (button) and bottom-right (shadow)
-            tft->fillRect(x, y, 4, 4, BGCOLOR);
-            tft->fillRect(x + w - 4, y + h - 4, 4, 4, BGCOLOR);
+            // Cover the full six-pixel selection offset at both corners.
+            // The rounded outlines below leave gaps in the fifth and sixth pixels.
+            tft->fillRect(x, y, 6, 6, BGCOLOR);
+            tft->fillRect(x + w - 6, y + h - 6, 6, 6, BGCOLOR);
             // Non-selected item
             tft->drawRoundRect(drawX, drawY, drawW, drawH, 5, BGCOLOR);
             tft->drawRoundRect(drawX + 1, drawY + 1, drawW - 2, drawH - 2, 5, BGCOLOR);
@@ -1176,10 +1177,10 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
 bool drawStatusIcons(bool reset) {
     static int bat = 0;
     static bool chg = false;
-    static bool wifi = false;
+    static uint8_t link = 0;
     if (reset) {
         bat = 0;
-        wifi = false;
+        link = 0;
     }
     bool changed = false;
     int _bat = getBattery();
@@ -1190,12 +1191,26 @@ bool drawStatusIcons(bool reset) {
         chg = _chg;
         changed = true;
     }
-    bool _wifi = launcherWifiIsConnected();
-    if (_wifi && wifi != _wifi) {
+    uint8_t current = launcherWifiIsConnected() ? 1 : 0;
+#if defined(M5STACK_COREP4X)
+    if (p4xEthernetReady()) current = 2;
+    if (link != current || changed) {
+        const int x = tftWidth - 160;
+        tft->fillRect(x, 7, 48, 24, BGCOLOR);
+        if (current) {
+            tft->setTextSize(_fp);
+            tft->setTextColor(FGCOLOR, BGCOLOR);
+            tft->drawString(current == 2 ? "LAN" : "WiFi", x, 12, 1);
+        }
+        changed = true;
+    }
+#else
+    if (current && link != current) {
         drawWifiStatus(bat > 0);
         changed = true;
     }
-    wifi = _wifi;
+#endif
+    link = current;
     return changed;
 }
 /***************************************************************************************
@@ -1871,16 +1886,22 @@ void tftprint(const String &txt, int margin, int numlines) {
 
 /***************************************************************************************
 ** Function name: displayWebUiInfo
-** Description:   the "server running" screen: address and credentials
+** Description:   the "server running" screen: address and credentials. `ip` may
+**                hold two lines ("LAN ...\nWiFi ..."), each already labelled.
 ***************************************************************************************/
 void displayWebUiInfo(const String &ip) {
+    const int split = ip.indexOf('\n');
 #if defined(LAUNCHER_ROUND_DISPLAY)
     const int h = tftHeight;
     tft->fillScreen(BGCOLOR);
     roundScreenFrame(ALCOLOR);
     roundCentreLine("Launcher WebUI", h * 17 / 100, _fm, ALCOLOR, BGCOLOR);
     roundCentreLine("http://launcher.local", h * 27 / 100, _fp, FGCOLOR, BGCOLOR);
-    roundCentreLine(ip, h * 38 / 100, _fm, ~BGCOLOR, BGCOLOR);
+    if (split < 0) roundCentreLine(ip, h * 38 / 100, _fm, ~BGCOLOR, BGCOLOR);
+    else {
+        roundCentreLine(ip.substring(0, split), h * 35 / 100, _fm, ~BGCOLOR, BGCOLOR);
+        roundCentreLine(ip.substring(split + 1), h * 42 / 100, _fm, ~BGCOLOR, BGCOLOR);
+    }
     roundCentreLine("Usr: " + String(wui_usr), h * 50 / 100, _fm, ~BGCOLOR, BGCOLOR);
     roundCentreLine("Pwd: " + String(wui_pwd), h * 59 / 100, _fm, ~BGCOLOR, BGCOLOR);
     roundCentreLine("press Sel to stop", h * 76 / 100, _fp, ALCOLOR, BGCOLOR);
@@ -1894,8 +1915,13 @@ void displayWebUiInfo(const String &ip) {
     tft->drawCentreString("http://launcher.local", tftWidth / 2, shortPanel ? 17 : 22, 1);
     setTftDisplay(7, shortPanel ? 26 : 47, ~BGCOLOR, _fp, BGCOLOR);
     tft->setTextSize(_fm);
-    tft->print("IP ");
-    tftprintln(ip, 10, 1);
+    if (split < 0) {
+        tft->print("IP ");
+        tftprintln(ip, 10, 1);
+    } else {
+        tftprintln(ip.substring(0, split), 10, 1);
+        tftprintln(ip.substring(split + 1), 10, 1);
+    }
     tftprintln("Usr: " + String(wui_usr), 10, 1);
     tftprintln("Pwd: " + String(wui_pwd), 10, 1);
     setTftDisplay(7, tftHeight - 39, ALCOLOR, _fp);

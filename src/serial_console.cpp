@@ -1,8 +1,8 @@
 #include "serial_console.h"
 
 #include "app_registry.h"
+#include "idf/idf_network.h"
 #include "idf/idf_update.h"
-#include "idf/idf_wifi.h"
 #include "idf/launcher_platform.h"
 #include "install_shared.h"
 #include "nvs_helpers.h"
@@ -699,6 +699,13 @@ static void handleWifiListCommand() {
 
 static void handleWifiCommand(const std::vector<String> &tokens) {
     const String &sub = tokens[1];
+#if defined(M5STACK_COREP4X)
+    if ((sub.equalsIgnoreCase("auto") || sub.equalsIgnoreCase("scan") || sub.equalsIgnoreCase("connect")) &&
+        !p4xEnableWifi()) {
+        launcherConsolePrintln("ERR A172 C6 unavailable");
+        return;
+    }
+#endif
     if (sub.equalsIgnoreCase("auto")) {
         handleWifiAutoCommand();
     } else if (sub.equalsIgnoreCase("scan")) {
@@ -720,7 +727,11 @@ static void handleWifiCommand(const std::vector<String> &tokens) {
         // flashing esp_hosted firmware onto the co-processor, otherwise the
         // guard keeps skipping bring-up forever.
         launcherWifiHostedResetGuard();
+#if defined(M5STACK_COREP4X)
+        launcherConsolePrintln("OK guard cleared, select C6 Wi-Fi to retry");
+#else
         launcherConsolePrintln("OK hosted guard cleared, reboot to probe again");
+#endif
     } else {
         launcherConsolePrintln("ERR unknown wifi subcommand");
     }
@@ -839,7 +850,7 @@ static void handleCalibrateCommand(const std::vector<String> &tokens) {
 }
 #endif
 
-#if defined(SDIO2_CLK)
+#if defined(SDIO2_CLK) && !defined(M5STACK_COREP4X)
 static void printSdioPin(const char *key) {
     lnvs::Handle h(SDIO_OVERRIDE_NVS_NS, false);
     int value;
@@ -940,7 +951,9 @@ static void printHelp() {
     launcherConsolePrintln("  wifi hosted retry");
     launcherConsolePrintln("  settings get");
     launcherConsolePrintln("  settings set <json>");
-#if defined(SDIO2_CLK)
+#if defined(M5STACK_COREP4X)
+    launcherConsolePrintln("  network");
+#elif defined(SDIO2_CLK)
     launcherConsolePrintln("  sdio show");
     launcherConsolePrintln("  sdio set <clk> <cmd> <d0> <d1> <d2> <d3> <rst>");
     launcherConsolePrintln("  sdio reset");
@@ -986,7 +999,17 @@ static void handleSerialCommand(const String &line) {
     } else if (cmd.equalsIgnoreCase("calibrate")) {
         handleCalibrateCommand(tokens);
 #endif
-#if defined(SDIO2_CLK)
+#if defined(M5STACK_COREP4X)
+    } else if (cmd.equalsIgnoreCase("network")) {
+        const auto ip = p4xEthernetIp();
+        launcherConsolePrintf("Ethernet: %s\n", ip.empty() ? "no lease" : ip.c_str());
+        launcherConsolePrintf(
+            "C6: %s\n",
+            !hostedWifiAvailable        ? "inactive"
+            : launcherWifiIsConnected() ? launcherWifiLocalIp().c_str()
+                                        : "no station IP"
+        );
+#elif defined(SDIO2_CLK)
     } else if (cmd.equalsIgnoreCase("sdio") && tokens.size() >= 2) {
         handleSdioCommand(tokens);
 #endif

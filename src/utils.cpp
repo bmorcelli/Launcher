@@ -1,6 +1,6 @@
 #include "utils.h"
 #include "display.h"
-#include "esp_wifi.h"
+#include "idf/idf_wifi.h"
 #include "settings.h"
 #include <SD.h>
 #include <SD_MMC.h>
@@ -116,7 +116,7 @@ bool releaseHeapObjectsAndReboot(void) {
     rebootInProgress = true;
 
     if (xHandle != nullptr) vTaskSuspend(xHandle);
-    esp_wifi_stop();
+    launcherWifiStop();
 
     doc.clear();
     doc.shrinkToFit();

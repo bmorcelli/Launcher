@@ -754,10 +754,17 @@ void settings_menu() {
         // Only worth offering when the co-processor was latched off: clearing the
         // guard re-arms the bring-up, which only runs at boot, so reboot with it.
         if (!hostedWifiAvailable) {
+#if defined(M5STACK_COREP4X)
+            options.push_back({"Reset C6 guard", []() {
+                                   launcherWifiHostedResetGuard();
+                                   displayMsg("C6 retry enabled");
+                               }});
+#else
             options.push_back({"Retry WiFi Module", [=]() {
                                    launcherWifiHostedResetGuard();
                                    releaseHeapObjectsAndReboot();
                                }});
+#endif
         }
         options.push_back({"Reset Configs/Wifi", factoryReset});
         options.push_back({"Restart", [=]() { return (void)releaseHeapObjectsAndReboot(); }});
