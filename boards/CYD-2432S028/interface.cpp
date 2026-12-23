@@ -9,6 +9,18 @@
 #endif
 
 #if defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX)
+// clang-format off
+// rotation:         0      1      2      3
+#ifndef CYD_SWAPXY
+  #define CYD_SWAPXY false, true, false, true
+#endif
+#ifndef CYD_MIRRORX
+  #define CYD_MIRRORX false, false, true, true
+#endif
+#ifndef CYD_MIRRORY
+  #define CYD_MIRRORY false, true, true, false
+#endif
+// clang-format on
 #include "hal/device.h"
 #include "hal/inputs/touch.h"
 // Per-rotation swap/mirror table, solved algebraically (not guessed) from
@@ -31,10 +43,9 @@ static DeviceTouch touchCfg() {
     cfg.pin_rst = CST816S_TOUCH_CONFIG_RST_GPIO_NUM;
     cfg.pin_irq = CST816S_TOUCH_CONFIG_INT_GPIO_NUM;
 #endif
-    // rotation:        0      1      2      3
-    bool swapXY[4] = {false, true, false, true};
-    bool mirrorX[4] = {false, false, true, true};
-    bool mirrorY[4] = {false, true, true, false};
+    bool swapXY[4] = {CYD_SWAPXY};
+    bool mirrorX[4] = {CYD_MIRRORX};
+    bool mirrorY[4] = {CYD_MIRRORY};
     for (int i = 0; i < 4; i++) {
         cfg.SwapXY[i] = swapXY[i];
         cfg.MirrorX[i] = mirrorX[i];
