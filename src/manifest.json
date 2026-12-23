@@ -181,6 +181,14 @@
             "link": "https://shop.m5stack.com/products/chain-captain-dev-kit-esp32-s3?ref=Pirata",
             "family": "ESP32-S3",
             "id": "m5stack-chain-captain"
+        },
+        {
+            "display": true,
+            "name": "CoreP4X",
+            "description": "",
+            "link": "https://shop.m5stack.com/products/m5stack-corep4x-dev-kit-with-2-64-inch-display-esp32-p4?ref=Pirata",
+            "family": "ESP32-P4",
+            "id": "m5stack-corep4x"
         }
     ],
     "Headless": [
@@ -1020,6 +1028,14 @@
             "link": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp32-s31-korvo-1/user_guide.html",
             "family": "ESP32-S31",
             "id": "espressif-korvo"
+        },
+        {
+            "display": true,
+            "name": "ESP-Mosaico v1.2",
+            "description": "",
+            "link": "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp-mosaico/user_guide.html",
+            "family": "ESP32-S31",
+            "id": "espressif-esp-mosaico-v12"
         }
     ]
 }
