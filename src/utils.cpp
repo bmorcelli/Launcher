@@ -12,6 +12,17 @@
 **********************************************************************/
 void touchHeatMap(struct LTouchPoint t) {
     int third_x = tftWidth / 3;
+#ifdef ESP_MOSAICO_V12
+    // Only the visible footer is a navigation key. Never borrow menu pixels.
+    if (t.y >= tftHeight) {
+        if (t.x < third_x) PrevPress = true;
+        else if (t.x < 2 * third_x) SelPress = true;
+        else NextPress = true;
+    } else if (t.y < 32 && t.x >= 352) {
+        EscPress = true;
+    }
+    return;
+#endif
     int third_y = tftHeight / 3;
 
 #if 1

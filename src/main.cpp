@@ -69,7 +69,7 @@ LTouchPoint touchPoint;
 keyStroke KeyStroke;
 
 #if defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
-volatile uint16_t tftHeight = TFT_WIDTH - (_fm * LH + 4);
+volatile uint16_t tftHeight = TFT_WIDTH - TOUCH_FOOTER_HEIGHT;
 #else
 volatile uint16_t tftHeight = TFT_WIDTH;
 #endif
@@ -88,7 +88,13 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
 #endif
     while (true) {
         checkPowerSaveTime();
+#ifdef ESP_MOSAICO_V12
+        // Allow a tap to survive a redraw. Resume polling as soon as it is consumed.
+        bool pending = touchPoint.pressed || NextPress || PrevPress || SelPress || EscPress;
+        if (!pending || launcherMillis() - timer > 220) {
+#else
         if (!AnyKeyPress || launcherMillis() - timer > 75) {
+#endif
             // Held across the whole update so _getKeyPress() can never observe (or copy) a
             // half-written KeyStroke. It replaces the old vTaskSuspend() scheme, which could
             // freeze this task inside the allocator and deadlock loopTask - see mykeyboard.h.
@@ -293,14 +299,14 @@ void setup() {
 
     if (rotation & 0b1) {
 #if defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
-        tftHeight = displayConfig.width - (_fm * LH + 4);
+        tftHeight = displayConfig.width - TOUCH_FOOTER_HEIGHT;
 #else
         tftHeight = displayConfig.width;
 #endif
         tftWidth = displayConfig.height;
     } else {
 #if defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
-        tftHeight = displayConfig.height - (_fm * LH + 4);
+        tftHeight = displayConfig.height - TOUCH_FOOTER_HEIGHT;
 #else
         tftHeight = displayConfig.height;
 #endif
@@ -491,7 +497,9 @@ void loop() {
     bool first_loop = true;
     getBrightness();
     launcherConsolePrintln("Type 'help' for Serial commands.");
-    if (!sdcardMounted) index = 1; // if SD card is not present, paint SD square grey and auto select OTA
+#ifndef DISABLE_SDCARD_ICON
+    if (!sdcardMounted) index = 1; // select OTA if the SD tile is unavailable
+#endif
 
     const bool tiny = (panelHeight() < 135) || (panelWidth() < 135);
     std::vector<MenuOptions> menuItems = {
@@ -571,8 +579,10 @@ void loop() {
             returnToMenu = false;
             if (first_loop) {
                 first_loop = false;
+#ifndef ESP_MOSAICO_V12
                 launcherDelayMs(350);
                 resetGlobals(); // avoid leaking command after menu is shown
+#endif
             }
         }
 #ifndef E_PAPER_DISPLAY
@@ -587,7 +597,7 @@ void loop() {
             if (drawStatusIcons(false)) tft->display(false);
         }
 
-#ifdef E_PAPER_DISPLAY
+#if defined(E_PAPER_DISPLAY) || defined(ESP_MOSAICO_V12)
         // Back has no action on the main menu. Consume it so an unread Escape
         // cannot keep the input task from accepting navigation or Select.
         check(EscPress);
@@ -597,7 +607,12 @@ void loop() {
             for (auto item : menuItems) {
                 if (item.contain(touchPoint.x, touchPoint.y)) {
                     resetGlobals();
-                    if (i == index) {
+                    bool open = i == index;
+#ifdef ESP_MOSAICO_V12
+                    // A single tap opens navigation. Power and installed apps still require confirmation.
+                    open |= i < 4;
+#endif
+                    if (open) {
                         item.action();
                         tft->drawPixel(0, 0, 0);
                         tft->fillScreen(BGCOLOR);

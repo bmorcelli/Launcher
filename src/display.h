@@ -42,6 +42,10 @@
 inline int16_t panelWidth() { return displayConfig.width; }
 inline int16_t panelHeight() { return displayConfig.height; }
 
+#ifndef TOUCH_FOOTER_HEIGHT
+    #define TOUCH_FOOTER_HEIGHT (_fm * LH + 4)
+#endif
+
 // Declaração dos objetos TFT
 extern tft_display *tft;
 
@@ -134,6 +138,10 @@ int drawBootAppShortcuts(std::vector<MenuOptions> &opt);
 std::vector<MenuOptions> &launcherBootAppShortcuts();
 
 void TouchFooter(uint16_t color = FGCOLOR);
+
+#ifdef ESP_MOSAICO_V12
+void drawMosaicoEsc();
+#endif
 
 void TouchFooter2(uint16_t color = FGCOLOR);
 

@@ -1660,6 +1660,9 @@ String buildPartitionsJson(const LauncherPartitionTable &table, bool dirty) {
     JsonDocument doc;
     doc["flashSize"] = table.flashSize;
     doc["dirty"] = dirty;
+#ifdef ESP_MOSAICO_V12
+    doc["sdBackups"] = false;
+#endif
     const esp_partition_t *running = esp_ota_get_running_partition();
     std::vector<LauncherAppMetadata> apps = launcherLoadAppRegistry();
 

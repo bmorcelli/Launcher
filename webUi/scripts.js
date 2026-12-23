@@ -808,18 +808,20 @@ function pmanUsageBar(data) {
         `<span><i class="pman-dot pman-free"></i>Free</span>` +
         `<span><i class="pman-dot pman-sys"></i>System</span></div>`;
 }
-function pmanRowActions(e) {
+function pmanRowActions(e, sdBackups = true) {
     let a = `<span style="cursor:pointer" onclick="pmanDetails(${e.offset})" title="Details">&#8505;</span>`;
-    if (e.type === 0) {
+    if (e.type === 0 && sdBackups) {
         // APP backups are read-only and safe even for protected/running slots.
         a += `&nbsp;<span style="cursor:pointer" onclick="pmanBackup('${e.label}')" title="Backup">&#128190;</span>`;
     }
     if (e.protected) return a;
     a += `&nbsp;<span style="cursor:pointer" onclick="pmanResize(${e.offset})" title="Resize">&#8596;</span>`;
-    if (e.type === 1) {
+    if (e.type === 1 && sdBackups) {
         a += `&nbsp;<span style="cursor:pointer" onclick="pmanBackup('${e.label}')" title="Backup">&#128190;</span>` +
-             `&nbsp;<span style="cursor:pointer" onclick="pmanRestore('${e.label}')" title="Restore">&#8635;</span>` +
-             `&nbsp;<span style="cursor:pointer" onclick="pmanFormat(${e.offset},'${e.label}')" title="Format">&#9099;</span>`;
+             `&nbsp;<span style="cursor:pointer" onclick="pmanRestore('${e.label}')" title="Restore">&#8635;</span>`;
+    }
+    if (e.type === 1) {
+        a += `&nbsp;<span style="cursor:pointer" onclick="pmanFormat(${e.offset},'${e.label}')" title="Format">&#9099;</span>`;
     }
     a += `&nbsp;<span style="cursor:pointer" onclick="pmanDelete(${e.offset},'${e.label}')" title="Remove">&#128465;</span>`;
     return a;
@@ -845,7 +847,7 @@ function pmanRender(data) {
             `<br><span style="color:var(--dim);font-size:.75rem">Data partition: ${e.dataLabels.join(', ')}</span>` :
             (e.type === 0 ? `<br><span style="color:var(--dim);font-size:.75rem">No data partition</span>` : '');
         const label = `<b>${e.label}</b> <span style="color:var(--dim);font-size:.75rem">${e.typeName}/${e.subtypeName}</span>${badges}${appInfo}${dataInfo}`;
-        const actions = pmanRowActions(e);
+        const actions = pmanRowActions(e, data.sdBackups);
         table += `<tr><td>${label}</td><td class="sz">${pmanSize(e.size)}</td><td class="ac">${actions}</td>` +
             `<td class="mb"><button onclick="toggleRow(this)">&#8942;</button></td></tr>\n` +
             `<tr class="mrow" style="display:none"><td colspan="4"><span style="color:var(--dim);font-size:.75rem">${pmanSize(e.size)}</span>&nbsp;&nbsp;${actions}</td></tr>\n`;
