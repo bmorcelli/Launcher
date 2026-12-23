@@ -68,6 +68,10 @@ by the ESP-IDF `button` component instead of raw polling, gated by
   `_init` once from `_setup_gpio()`, the matching `_poll_N` every
   `InputHandler()` cycle. `count` must match which `_poll_N` you call.
   `cfg.pullup = false` for boards without internal/external pull-ups.
+- `hal_buttons_apply_6(prev, next, up, down, sel, esc)` — the press handling
+  of `hal_buttons_poll_6()` (200ms repeat gate, wake-up swallow, Esc wins)
+  for keys the board reads some other way, e.g. through an I2C IO expander
+  (see `boards/seeedstudio-meshpager-x2`).
 - `hal_buttons_init_2(cfg, long_press_ms = 600, btn2ActiveHigh = false)` / `hal_buttons_poll_2()` —
   the `HAS_2_BUTTONS` pair, needs `-DBUTTONS_IDF_COMPONENT=1`.
   btn1: short click → Next, double-click/hold → Sel. btn2: short click →
@@ -109,6 +113,7 @@ Touchscreen drivers selected by one `TOUCH_CTRL_*` build flag:
 | `TOUCH_CTRL_GT9895` | GT9895 | I2C | Digitizer grid is larger than the panel and the chip doesn't report native resolution over I2C — the board must supply it via `DeviceTouch.raw_width`/`raw_height` (a fixed vendor/panel constant, e.g. 1060x2400). |
 | `TOUCH_CTRL_HI8561` | HI8561 | I2C | Already reports in panel coordinates, no scaling needed. |
 | `TOUCH_CTRL_AXS5106L` | AXS5106L | I2C (fixed 0x63) | Self-contained driver in `touch.cpp` (SensorLib has none). Reports raw panel-native (portrait) coordinates, so the host-side `SwapXY`/`MirrorX`/`MirrorY` path applies, same as `TOUCH_CTRL_FT6X36`. INT is only a hint — the driver still polls at ~60Hz because some modules leave it high. Boards sharing the touch RST line with the LCD must leave `DeviceTouch.pin_rst` at -1 and init touch from `_post_setup_gpio()`. |
+| `TOUCH_CTRL_SPD2010` | SPD2010 (touch half of the display controller) | I2C (fixed 0x53) | Self-contained driver in `touch.cpp` (from Espressif's `esp_lcd_touch_spd2010`): each poll walks the chip's status state machine (BIOS → CPU → point mode) and reads/acks the report. Reports only arrive while the finger moves, so a held finger keeps its last point until a lift report or 150ms of silence. Raw panel-native coordinates, host-side `SwapXY`/`MirrorX`/`MirrorY` path. See `boards/seeedstudio-watcher-w1a`. |
 | `TOUCH_CTRL_GT1151` | GT1151 | I2C (0x14, falls back to 0x5D) | Self-contained driver in `touch.cpp`: same point registers as GT911, but SensorLib's GT911 probe rejects its product ID ("1158"). Reports raw panel-native coordinates, so the host-side `SwapXY`/`MirrorX`/`MirrorY` path applies, same as `TOUCH_CTRL_FT6X36`. Polled, no IRQ needed. |
 
 API:
@@ -130,6 +135,18 @@ API:
   and publishes the point to `touchPoint`/`touchHeatMap()`. Returns `false`
   if `InputHandler()` should return immediately instead of processing the
   point further.
+- `hal_touch_gesture(down, x, y)` (`touch_gesture.h`, built only with
+  `LAUNCHER_ROUND_DISPLAY` + `HAS_TOUCH`) — use it *instead of*
+  `hal_touch_apply()` on round panels, fed with the raw state every poll
+  (`hal_touch_read()`'s result and point, or any other driver's). A tap is
+  published on release, a swipe left/up becomes `NextPress` and right/down
+  `PrevPress` (one step per ~2 rows of travel), a swipe right that starts at
+  the left edge is `EscPress`, and holding still ~450 ms publishes the tap
+  early (and keeps it asserted while `LongPress` is set, for SD's
+  long-press-on-folder). Wake-up is handled inside. Sliders (brightness,
+  partition range) hold a `TouchDragScope` so the finger itself is published
+  every poll instead of swipe steps. See
+  `boards/seeedstudio-watcher-w1a` and `boards/m5stack-stopwatch`.
 - `hal_touch_read_raw(out)` / `hal_touch_get_resolution(width, height)` — a
   raw escape hatch for `TOUCH_CTRL_GT911`/`_CST8XX`/`_FT6X36`/`_GT9895`/
   `_HI8561`/`_AXS5106L`/`_GT1151`: returns the point exactly as the driver reports it (no

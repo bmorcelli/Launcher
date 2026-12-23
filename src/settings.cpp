@@ -2,6 +2,7 @@
 #include "settings.h"
 #include "display.h"
 #include "esp_mac.h"
+#include "hal/inputs/touch_gesture.h"
 #include "idf/idf_wifi.h"
 #include "idf/launcher_platform.h"
 #include "mykeyboard.h"
@@ -905,6 +906,10 @@ void setBrightnessMenu() {
 
     bool redraw = true;
     bool first_draw = true;
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+    TouchDragScope drag; // the finger moves the knob; Apply / outside the box are taps
+    uint32_t lastSlide = 0;
+#endif
     while (1) {
         if (redraw) {
             if (first_draw) {
@@ -942,8 +947,21 @@ void setBrightnessMenu() {
             tft->fillCircle(indicatorX, trackY + sliderH / 2, radius + 2, FGCOLOR);
 
             tft->setTextSize(_fp);
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+            tft->fillRoundRect(
+                boxX + contentWidth / 2 - 4 * LW * _fp,
+                trackY + sliderH + spacing - 2,
+                8 * LW * _fp,
+                hintHeight + 4,
+                (hintHeight + 4) / 2,
+                ALCOLOR
+            );
+            tft->setTextColor(BGCOLOR, ALCOLOR);
+            tft->drawCentreString("Apply", boxX + contentWidth / 2, trackY + sliderH + spacing, 1);
+#else
             tft->setTextColor(FGCOLOR, BGCOLOR);
             tft->drawCentreString("Sel to apply", boxX + contentWidth / 2, trackY + sliderH + spacing, 1);
+#endif
 
             setBrightness(val, false);
             tft->display();
@@ -977,6 +995,14 @@ void setBrightnessMenu() {
                     val = newVal;
                     redraw = true;
                 }
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+                lastSlide = launcherMillis();
+            } else if (launcherMillis() - lastSlide > 300) { // not a drag that slipped off the track
+                const bool inBox = touchX >= boxX && touchX <= boxX + contentWidth && touchY >= boxY &&
+                                   touchY <= boxY + contentHeight;
+                if (inBox && touchY > trackY + sliderH + touchPadding) SelPress = true;
+                else if (!inBox) EscPress = true;
+#endif
             }
         }
 #endif

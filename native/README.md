@@ -37,6 +37,53 @@ Arrow keys are a 5-button pad, Enter is Select, Esc is Escape/back. The real
 `setup()` runs its real ~5s boot-wait screen first (press Enter to skip it
 immediately) before showing the real main menu.
 
+## Round panels (`native-round`)
+
+`-e native-round` builds the same harness as a 412x412 round panel with touch
+and a knob, like `boards/seeedstudio-watcher-w1a`: `LAUNCHER_ROUND_DISPLAY`
+screens (`src/display_round.cpp` — dial main menu, wheel lists, version page,
+progress ring) and the touch gesture reader (`src/hal/inputs/touch_gesture.cpp`).
+
+```
+cd native
+pio run -e native-round -t upload
+```
+
+Arrows act as the knob (Left/Up = Prev, Right/Down = Next), Enter = Sel,
+Esc = Esc. The mouse is the touchscreen: click = tap, drag = swipe, drag
+right from the left edge = back, click and hold = long press.
+
+### Scripted runs and screenshots
+
+Any build can be driven headless by a script, which is how layouts get
+checked without a person at the window:
+
+```
+NATIVE_SCRIPT=scripts/round_tour.txt SDL_VIDEODRIVER=offscreen .pio/build/native-round/program
+./run_round_shots.sh            # builds, runs every scripts/round_*.txt in parallel
+./run_round_shots.sh sd         # only scripts/round_*sd*.txt
+```
+
+Commands (one per line, `#` comments): `wait <ms>`, `key sel|esc|prev|next|up|down
+[count]`, `tap <x> <y>`, `hold <x> <y> <ms>`, `swipe <x0> <y0> <x1> <y1> [ms]`,
+`shot <file.png>`, `demo stripe|progress` (draws that screen from the script
+thread — only while the UI idles in the main menu), `quit`. Shots are PNGs of
+the framebuffer; on round builds what the glass hides is shaded. They land
+in `shots/` (git-ignored).
+
+A key is a single press, like a finger gives: a screen that is busy past the
+input task's 75 ms window or resets input on entry (the main menu does for
+350 ms after a full redraw) drops it, so leave ~1.5 s after changing screens.
+
+`NATIVE_SCREEN=keyboard` opens the on-screen keyboard right after boot
+instead of the main menu (`run_round_shots.sh` sets it for scripts named
+`*keyboard*`); the text it returns is printed as `[screen] keyboard
+returned "..."`. Round builds get the real round keyboard
+(`roundKeyboard()` in `src/display_round.cpp`); other builds keep the
+`keyboard()` stub, which returns the text unchanged. Full-screen redraws
+are much slower here than on a device (the SDL panel writes pixel by
+pixel), so give page switches ~2 s.
+
 ## What each menu item does here
 
 The real menu items are what real `main.cpp` builds (SD/OTA/WUI/PMan/CFG/OFF
@@ -47,7 +94,7 @@ below). Two different depths of "real" are in play:
 |------|------------------------------|---------------|
 | SD   | **Real `sd_functions.cpp`**: `loopSD()`, `readFs()`, `sortList()`, folder traversal, "> Back" | The filesystem underneath (`native/sources/FS.h`'s `kFakeFs` in-memory tree) — not a real card |
 | OTA  | Real `loopFirmware()` / `loopVersions()` (`display.cpp`) | `ota_function()` (`stubs.cpp`) seeds `doc` with 3 fake firmware entries instead of calling the real online API |
-| WUI  | Real `tft`/`tftprintln` calls | `loopOptionsWebUi()` (`stubs.cpp`) draws the real "server started" layout with a fake IP instead of running a real web server |
+| WUI  | Real `displayWebUiInfo()` (`display.cpp`), the screen `webInterface.cpp` shows | `loopOptionsWebUi()` (`stubs.cpp`) calls it with a fake IP instead of running a real web server |
 | CFG  | Real `loopOptions()` (`display.cpp`) | `settings_menu()` (`stubs.cpp`) hands it a fake settings list instead of the real one |
 | PMan | Real `loopOptions()` (`display.cpp`) | `partList()` (`stubs.cpp`) hands it a fake partition table instead of reading real flash — `partitioner.cpp` (2000+ lines of real flash/MD5 partition-table editing) isn't compiled here, unlike SD |
 

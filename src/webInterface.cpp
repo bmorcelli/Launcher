@@ -1895,7 +1895,7 @@ bool webPartitionDiscard(String &error) {
 // Headless equivalent of dumpPartition() for partitions that aren't linked to an
 // installed app (no appNum to file the backup under in backupData.json), including
 // standalone APP partition backups.
-String webBackupPartitionRaw(const LauncherPartitionEntry &entry) {
+String webBackupPartitionRaw(const LauncherPartitionEntry &entry, bool overwrite) {
     if (!setupSdCard()) return "";
     if (!SDM.exists("/bkp")) SDM.mkdir("/bkp");
 
@@ -1907,10 +1907,12 @@ String webBackupPartitionRaw(const LauncherPartitionEntry &entry) {
 
     String base = String("/bkp/") + entry.label;
     String output = base + ".bin";
-    int suffix = 0;
-    while (SDM.exists(output)) {
-        suffix++;
-        output = base + String(suffix) + ".bin";
+    if (entry.type != 0x00 || !overwrite) {
+        int suffix = 0;
+        while (SDM.exists(output)) {
+            suffix++;
+            output = base + String(suffix) + ".bin";
+        }
     }
 
     File outFile = SDM.open(output, FILE_WRITE, true);
@@ -1957,7 +1959,7 @@ bool webPartitionBackup(WebParamMap &params, String &error, String &outPath) {
             error = "Partition not found";
             return false;
         }
-        outPath = webBackupPartitionRaw(*entry);
+        outPath = webBackupPartitionRaw(*entry, params.get("overwrite") == "1");
     }
     if (outPath.isEmpty()) {
         error = "Backup failed";
@@ -2202,22 +2204,7 @@ void startWebUiLoopCommon(bool mode_ap) {
     else txt = launcherWifiApIp().c_str();
 
 #if !defined(HEADLESS) || defined(HEADLESS_WITH_TFT)
-    tft->drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, ALCOLOR);
-    tft->fillRoundRect(6, 6, tftWidth - 12, tftHeight - 12, 5, BGCOLOR);
-    setTftDisplay(7, 7, ALCOLOR, _fp, BGCOLOR);
-    tft->drawCentreString("-= Launcher WebUI =-", tftWidth / 2, 0, 8);
-    // Short panels pull the URL and the body up.
-    const bool shortPanel = panelHeight() < 200;
-    tft->drawCentreString("http://launcher.local", tftWidth / 2, shortPanel ? 17 : 22, 1);
-    setTftDisplay(7, shortPanel ? 26 : 47, ~BGCOLOR, _fp, BGCOLOR);
-    tft->setTextSize(_fm);
-    tft->print("IP ");
-    tftprintln(txt, 10, 1);
-    tftprintln("Usr: " + String(wui_usr), 10, 1);
-    tftprintln("Pwd: " + String(wui_pwd), 10, 1);
-    setTftDisplay(7, tftHeight - 39, ALCOLOR, _fp);
-    tft->drawCentreString("press Sel to stop", tftWidth / 2, tftHeight - 15, 1);
-    tft->display(false);
+    displayWebUiInfo(txt);
 #endif
 
     launcherConsolePrintln("Access: http://launcher.local");

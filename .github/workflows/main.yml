@@ -57,6 +57,7 @@
             - { env: "arduino-nesso-n1"           }
             - { env: "m5stack-atoms3r"            }
             - { env: "m5stack-cardputer"          }
+            - { env: "m5stack-chain-captain"      }
             - { env: "m5stack-cplus2"             }
             - { env: "m5stack-plus"               }
             - { env: "m5stack-core2"              }
@@ -119,10 +120,12 @@
             - { env: "reaper"                     }
             - { env: "renphone-accretion"        }
             - { env: "seeedstudio-esp32s3-touch-147" }
+            - { env: "seeedstudio-meshpager-x2"   }
             - { env: "seeedstudio-reterminal-d1001" }
             - { env: "seeedstudio-reterminal-e1001" }
             - { env: "seeedstudio-reterminal-sticky" }
             - { env: "seeedstudio-sensecap"       }
+            - { env: "seeedstudio-watcher-w1a"    }
             - { env: "seeedstudio-wio-tracker-l2" }
             - { env: "smoochiee-board"            }
             - { env: "Marauder-v4-OG"             }

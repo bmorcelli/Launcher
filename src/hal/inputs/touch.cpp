@@ -287,11 +287,118 @@ struct TouchDrvGT1151 {
     void reset() {}
 };
 static TouchDrvGT1151 touch;
+
+#elif defined(TOUCH_CTRL_SPD2010)
+#include <Wire.h>
+// SPD2010 (seeedstudio-watcher-w1a): the touch half of the display
+// controller, fixed at 0x53. Not register-mapped: each access is a 2-byte
+// address (or a 4-byte command) written in its own transaction, then a plain
+// read. Every poll reads the status word at 0x0020 and walks the chip's state
+// machine (from Espressif's esp_lcd_touch_spd2010): BIOS -> start CPU, CPU ->
+// point mode + start, report pending -> read it at 0x0300, then drain and ack.
+// Points are 12-bit, panel-native; weight 0 means the finger lifted. Reports
+// only come while the finger moves, so a held finger keeps its last point
+// until a lift report or 150ms of silence.
+#define SPD2010_TOUCH_ADDRESS 0x53
+#define SPD2010_TOUCH_PACKET 64 // 4-byte header + 10 points * 6
+
+struct TouchDrvSPD2010 {
+    TwoWire *wire = nullptr;
+    uint32_t lastPoll = 0, lastReport = 0;
+    bool down = false;
+    int16_t lastX = 0, lastY = 0;
+
+    bool send(const uint8_t *b, uint8_t len) {
+        wire->beginTransmission(SPD2010_TOUCH_ADDRESS);
+        wire->write(b, len);
+        const bool ok = wire->endTransmission() == 0;
+        delayMicroseconds(200);
+        return ok;
+    }
+
+    bool cmd(uint8_t a, uint8_t c) {
+        const uint8_t d[4] = {a, 0x00, c, 0x00};
+        return send(d, 4);
+    }
+
+    bool read(uint8_t lo, uint8_t hi, uint8_t *buf, size_t len) {
+        const uint8_t reg[2] = {lo, hi};
+        if (!send(reg, 2)) return false;
+        if (wire->requestFrom((uint8_t)SPD2010_TOUCH_ADDRESS, len) < len) return false;
+        for (size_t i = 0; i < len; ++i) buf[i] = (uint8_t)wire->read();
+        delayMicroseconds(200);
+        return true;
+    }
+
+    void clearInt() { cmd(0x02, 0x01); }
+
+    void poll() {
+        uint8_t s[4];
+        if (!read(0x20, 0x00, s, sizeof(s))) {
+            static uint32_t e;
+            if (launcherMillis() - e > 1000) { e = launcherMillis(); }
+            return;
+        }
+        const uint16_t len = s[2] | (s[3] << 8);
+        {
+            static uint32_t last = 0xFFFFFFFF;
+            uint32_t v = s[0] | s[1] << 8 | len << 16;
+            if (v != last) { last = v; }
+        }
+        if (s[1] & 0x40) { // in BIOS
+            clearInt();
+            cmd(0x04, 0x01);      // CPU start
+        } else if (s[1] & 0x20) { // in CPU, not reporting yet
+            cmd(0x50, 0x00);      // point mode
+            cmd(0x46, 0x00);      // touch start
+            clearInt();
+        } else if ((s[0] & 0x03) && len >= 5 && len <= SPD2010_TOUCH_PACKET) {
+            uint8_t b[SPD2010_TOUCH_PACKET];
+            if (!read(0x00, 0x03, b, len)) return;
+            if ((s[0] & 0x01) && b[4] <= 0x0A && len >= 10) {
+                lastReport = launcherMillis();
+                down = b[8] != 0;
+                lastX = (int16_t)(((b[7] & 0xF0) << 4) | b[5]);
+                lastY = (int16_t)(((b[7] & 0x0F) << 8) | b[6]);
+            }
+            // Drain whatever else is queued, then ack (HDP status 0x82).
+            for (uint8_t i = 0; i < 4; ++i) {
+                uint8_t h[8];
+                if (!read(0xFC, 0x02, h, sizeof(h))) break;
+                if (h[5] == 0x82) {
+                    clearInt();
+                    break;
+                }
+                const uint16_t n = h[2] | (h[3] << 8);
+                if (h[5] != 0x00 || n == 0 || n > SPD2010_TOUCH_PACKET) break;
+                if (!read(0x00, 0x03, b, n)) break;
+            }
+        } else if (s[1] & 0x08) { // CPU running, nothing (or only aux) pending
+            clearInt();
+        }
+    }
+
+    bool getPoint(int16_t *x, int16_t *y, uint8_t) {
+        const uint32_t now = launcherMillis();
+        if ((uint32_t)(now - lastPoll) >= 16) {
+            lastPoll = now;
+            poll(); // may set lastReport later than now: compare against a fresh clock
+            if (down && (uint32_t)(launcherMillis() - lastReport) > 150) down = false;
+        }
+        if (!down) return false;
+        *x = lastX;
+        *y = lastY;
+        return true;
+    }
+
+    void reset() {}
+};
+static TouchDrvSPD2010 touch;
 #endif
 
 #if defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) || defined(TOUCH_CTRL_FT6X36) ||                 \
     defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_HI8561) || defined(TOUCH_CTRL_AXS5106L) ||              \
-    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
+    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151) || defined(TOUCH_CTRL_SPD2010)
 #include <Wire.h>
 static TwoWire &wireFor(const DeviceTouch &cfg) {
     return cfg.i2c_bus ? *static_cast<TwoWire *>(cfg.i2c_bus) : Wire;
@@ -452,6 +559,15 @@ bool hal_touch_init(const DeviceTouch &cfg, uint8_t i2c_addr, bool xpt_shared_sp
         }
     }
     return false;
+#elif defined(TOUCH_CTRL_SPD2010)
+    (void)xpt_shared_spi;
+    (void)i2c_addr; // fixed SPD2010_TOUCH_ADDRESS
+    if (cfg.pin_sda >= 0 && cfg.pin_scl >= 0) wireFor(cfg).begin(cfg.pin_sda, cfg.pin_scl);
+    // RST is shared with the panel (no separate line); only reset_cb applies.
+    touchResetPulse(cfg);
+    touch.wire = &wireFor(cfg);
+    uint8_t s[4];
+    return touch.read(0x20, 0x00, s, sizeof(s));
 #else
     (void)cfg;
     (void)i2c_addr;
@@ -463,7 +579,8 @@ bool hal_touch_init(const DeviceTouch &cfg, uint8_t i2c_addr, bool xpt_shared_sp
 bool hal_touch_read(const DeviceTouch &cfg, LTouchPoint &out) {
 #if defined(TOUCH_CTRL_XPT2046) || defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) ||                \
     defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_HI8561) ||                \
-    defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
+    defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151) ||             \
+    defined(TOUCH_CTRL_SPD2010)
     uint8_t r = rotation & 0x03;
     int16_t screenW, screenH;
     panelSize(screenW, screenH);
@@ -478,12 +595,12 @@ bool hal_touch_read(const DeviceTouch &cfg, LTouchPoint &out) {
     auto p = touch.getPointScaled();
     int16_t x = p.x, y = p.y;
 #elif defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_AXS5106L) || defined(TOUCH_CTRL_ST77922) ||           \
-    defined(TOUCH_CTRL_GT1151)
+    defined(TOUCH_CTRL_GT1151) || defined(TOUCH_CTRL_SPD2010)
     int16_t x = 0, y = 0;
     if (!touch.getPoint(&x, &y, 1)) return false;
 #endif
 #if defined(TOUCH_CTRL_XPT2046) || defined(TOUCH_CTRL_FT6X36) || defined(TOUCH_CTRL_AXS5106L) ||             \
-    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
+    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151) || defined(TOUCH_CTRL_SPD2010)
     if (cfg.SwapXY[r]) {
         int16_t t = x;
         x = y;
@@ -538,7 +655,7 @@ bool hal_touch_read_raw(LTouchPoint &out) {
     return true;
 #elif defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) || defined(TOUCH_CTRL_FT6X36) ||               \
     defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_HI8561) || defined(TOUCH_CTRL_AXS5106L) ||              \
-    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151)
+    defined(TOUCH_CTRL_ST77922) || defined(TOUCH_CTRL_GT1151) || defined(TOUCH_CTRL_SPD2010)
     int16_t x = 0, y = 0;
     if (!touch.getPoint(&x, &y, 1)) return false;
     out.x = x;

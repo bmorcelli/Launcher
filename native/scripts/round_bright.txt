@@ -1,0 +1,23 @@
+# CFG > Brightness on the round build: drag the knob, then tap Apply. Run from native/.
+wait 7500
+tap 65 287                  # CFG bubble: select
+wait 800
+shot shots/bright_a_menu.png
+tap 65 287                  # again: open
+wait 2000
+shot shots/bright_b_cfg.png
+key next 3
+wait 800
+key sel
+wait 1500
+shot shots/bright_0.png
+swipe 340 210 140 210 400   # drag left: dimmer
+wait 600
+shot shots/bright_1_dragged_left.png
+swipe 140 210 260 210 400   # drag right: brighter
+wait 600
+shot shots/bright_2_dragged_right.png
+tap 206 232                 # Apply
+wait 1500
+shot shots/bright_3_applied.png
+quit

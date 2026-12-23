@@ -110,6 +110,12 @@
     #warning "You probably forgot to name your device on boards/<env>/platformio.ini"
 #endif
 
+// Round panels have no strip to spare for the touch footer: their screens
+// take taps and swipes instead (src/display_round.cpp, hal/inputs/touch_gesture).
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH) && !defined(HAS_TOUCH_NO_BORDER)
+    #define HAS_TOUCH_NO_BORDER 1
+#endif
+
 #ifndef ROUND_EDGE_SIZE
     #define ROUND_EDGE_SIZE 0
 #endif

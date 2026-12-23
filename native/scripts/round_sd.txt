@@ -1,0 +1,20 @@
+# SD (wheel list) with touch gestures on the round build. Run from native/ (see round_tour.txt).
+wait 7500
+key sel
+wait 2500
+shot shots/sd_0.png
+swipe 206 300 206 120     # long swipe up: several rows
+wait 1200
+shot shots/sd_1_swiped.png
+key prev 3
+wait 800
+tap 206 206               # tap the selected row: open the folder
+wait 1500
+shot shots/sd_2_in_folder.png
+swipe 20 206 300 206      # swipe right from the left edge: back
+wait 1500
+shot shots/sd_3_edge_back.png
+hold 206 206 900          # long press on a folder: its options
+wait 1500
+shot shots/sd_4_long_press.png
+quit

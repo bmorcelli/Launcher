@@ -32,7 +32,9 @@ void touchHeatMap(struct LTouchPoint t) {
     if (t.x > third_x * 2 && t.y > tftHeight - LH * _fm * 2) NextPress = true;
 #endif
     // if (t.x > third_x * 0 && t.x < third_x * 1 && t.y < LH * _fm * 4) EscPress = true;
+#if !defined(LAUNCHER_ROUND_DISPLAY) // round screens: top band / edge swipe is Back
     if (t.x > (tftWidth - LW * _fm * 6) && t.y < LH * _fm * 3) EscPress = true;
+#endif
 
     /*
                         Touch area Map
