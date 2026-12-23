@@ -106,8 +106,10 @@ Things that need to be done in future updates
      * **CHANGED:** SDCard now mounts after bootscreen, allowing different methods of mounting SD (MMC or SPI) to work properly after start up, thanks to @zeiphon
      * **FIXED:** CoreS3 screen issues and orientation. Now it detects StackChan variant and sets it to the proper OTA listing
      * **FIXED:** USB-MSC not comming back to UART after use, thanks to @dcarnicer
+     * **Port to** [M5Stack Core P4X](https://shop.m5stack.com/products/m5stack-corep4x-dev-kit-with-2-64-inch-display-esp32-p4?ref=Pirata), thanks to @valleytechsolutions
      * **Port to** [M5Stack Chain Captain](https://shop.m5stack.com/products/chain-captain-dev-kit-esp32-s3?ref=Pirata)
      * **Port to** [M5Stack Stopwatch](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3?ref=Pirata)
+     * **Port to** [Espressif Mosaico](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp-mosaico/user_guide.html), thanks to @valleytechsolutions
      * **Port to** [SeeedStudio MeshPager X2](https://wiki.seeedstudio.com/pt-br/meshpager_x2_intro/)
      * **Port to** [SeeedStudio SenseCAP Watcher W1-A](https://wiki.seeedstudio.com/watcher/)
      * **Port to** [Waveshare ESP32-S31 Touch LCD 4.3C](https://docs.waveshare.com/ESP32-S31-Touch-LCD-4.3C) Thanks to @valleytechsolutions
