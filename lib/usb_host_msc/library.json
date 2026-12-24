@@ -1,0 +1,15 @@
+{
+  "name": "usb_host_msc",
+  "version": "1.3.1",
+  "description": "Espressif USB Host Mass Storage class driver, unmodified. diskio_usb.c/.h (ESP-IDF < 6.0 only) are left out.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/espressif/esp-usb.git"
+  },
+  "license": "Apache-2.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "build": {
+    "flags": ["-Iprivate_include", "-Iinclude/esp_private"]
+  }
+}

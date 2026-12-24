@@ -2,6 +2,7 @@
 #include "idf/idf_wifi.h"
 #include "idf/launcher_platform.h"
 #include "powerSave.h"
+#include "usb_drive.h"
 #include <M5Unified.h>
 #include <M5UnitUnified.h>
 #include <M5UnitUnifiedKEYBOARD.h>
@@ -200,6 +201,7 @@ void _late_setup_gpio() {
     // Try to brig up tab5 keyboard after CardKB
     // Need time to bring up the keyboard
     if (!CardKB2Installed) tab5KbSetup();
+    usbDriveBegin();
 }
 
 int getBattery() {
