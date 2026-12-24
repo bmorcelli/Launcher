@@ -31,6 +31,11 @@ bool sortList(const Option &a, const Option &b);
 
 String loopSD(bool filePicker = false);
 
+#ifdef USB_HOST_DRIVE
+// Same browser as loopSD, on the USB flash drive
+void loopUsbDrive();
+#endif
+
 void updateFromSD(const String &path, const String &updateLabel = "");
 // Label of the installed app partition `path` can be updated into ("" if none fits).
 String sdFirmwareUpdateTarget(const String &path);

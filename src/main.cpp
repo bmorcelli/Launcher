@@ -203,6 +203,7 @@ std::vector<Option> options;
 #include "sd_functions.h"
 #include "serial_console.h"
 #include "settings.h"
+#include "usb_drive.h"
 #include "webInterface.h"
 
 /*********************************************************************
@@ -500,6 +501,9 @@ void loop() {
     launcherConsolePrintln("Type 'help' for Serial commands.");
 #ifndef DISABLE_SDCARD_ICON
     if (!sdcardMounted) index = 1; // select OTA if the SD tile is unavailable
+#ifdef USB_HOST_DRIVE
+    if (!sdcardMounted && !usbDriveMounted) index = 2; // the USB Drive tile sits before OTA
+#endif
 #endif
 
     const bool tiny = (panelHeight() < 135) || (panelWidth() < 135);
@@ -509,6 +513,9 @@ void loop() {
                                          tiny ? "Launch from SDCard" : "Launch from or mng SDCard",
                                          [=]() { loopSD(false); },
                                          sdcardMounted},
+#endif
+#ifdef USB_HOST_DRIVE
+        {"USB Drive", "Launch from USB flash drive", [=]() { loopUsbDrive(); }, usbDriveMounted},
 #endif
 #ifndef DISABLE_OTA
         {"OTA", "Online Installer", [=]() { ota_function(); }},
@@ -560,6 +567,14 @@ void loop() {
     opt = menuItems.size(); // number of options in the menu
     update_sd = sdcardMounted;
     while (1) {
+#ifdef USB_HOST_DRIVE
+        // Plugging/unplugging the drive raises no input event either.
+        for (auto &o : menuItems) {
+            if (o.name != "USB Drive" || o.active == usbDriveMounted) continue;
+            o.active = usbDriveMounted;
+            first_loop = redraw = true;
+        }
+#endif
         if (redraw) {
             if (update_sd != sdcardMounted) {
                 for (auto o : menuItems) {

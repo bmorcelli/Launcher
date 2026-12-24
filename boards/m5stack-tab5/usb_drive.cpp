@@ -1,6 +1,7 @@
 #include "usb_drive.h"
 #include "idf/launcher_platform.h"
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <usb/msc_host_vfs.h>
 #include <usb/usb_host.h>
@@ -16,6 +17,7 @@ struct UsbDriveFS : public fs::FS {
 };
 UsbDriveFS driveFs;
 TaskHandle_t mountTask = nullptr;
+SemaphoreHandle_t driveLock = nullptr; // held while mounting, unmounting or browsing
 msc_host_device_handle_t device = nullptr;
 msc_host_vfs_handle_t vfs = nullptr;
 } // namespace
@@ -24,7 +26,6 @@ fs::FS &usbDrive = driveFs;
 volatile bool usbDriveMounted = false;
 
 static void unmountDrive() {
-    usbDriveMounted = false;
     driveFs.setMounted(false);
     if (vfs) msc_host_vfs_unregister(vfs);
     vfs = nullptr;
@@ -57,13 +58,6 @@ static void mountDrive(uint8_t address) {
         "USB drive: mounted, %u MB\n",
         (unsigned)((uint64_t)info.sector_count * info.sector_size / (1024 * 1024))
     );
-    // Bring-up check: proves directory and file access work through the FS wrapper.
-    File root = usbDrive.open("/");
-    while (File entry = root.openNextFile()) {
-        launcherConsolePrintf(
-            "USB drive: %s%s %u\n", entry.name(), entry.isDirectory() ? "/" : "", (unsigned)entry.size()
-        );
-    }
 }
 
 // Runs in the MSC driver's task, which has to stay free to complete the mount's transfers.
@@ -78,9 +72,12 @@ static void mountTaskLoop(void *) {
     uint32_t address;
     while (true) {
         xTaskNotifyWait(0, 0, &address, portMAX_DELAY);
+        usbDriveMounted = false;
+        if (address == USB_DRIVE_GONE) launcherConsolePrintf("USB drive: removed\n");
+        xSemaphoreTake(driveLock, portMAX_DELAY);
         unmountDrive();
         if (address != USB_DRIVE_GONE) mountDrive(address);
-        else launcherConsolePrintf("USB drive: removed\n");
+        xSemaphoreGive(driveLock);
     }
 }
 
@@ -93,6 +90,16 @@ static void hostTaskLoop(void *) {
 // null filter silently rejects every device instead of accepting it.
 static bool acceptDevice(const usb_device_desc_t *, uint8_t *) { return true; }
 
+bool usbDriveAcquire() {
+    if (!usbDriveMounted) return false;
+    xSemaphoreTake(driveLock, portMAX_DELAY);
+    if (usbDriveMounted) return true;
+    xSemaphoreGive(driveLock);
+    return false;
+}
+
+void usbDriveRelease() { xSemaphoreGive(driveLock); }
+
 bool usbDriveBegin() {
     // The port's 5V is already on: _setup_gpio() calls M5.Power.setExtOutput(true).
     usb_host_config_t host = {};
@@ -103,6 +110,7 @@ bool usbDriveBegin() {
         launcherConsolePrintf("USB drive: host install failed 0x%X\n", err);
         return false;
     }
+    driveLock = xSemaphoreCreateMutex();
     xTaskCreate(hostTaskLoop, "usb_host", 4096, nullptr, 5, nullptr);
     xTaskCreate(mountTaskLoop, "usb_mount", 6144, nullptr, 4, &mountTask);
 

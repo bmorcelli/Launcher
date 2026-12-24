@@ -12,6 +12,7 @@
 #include "partition_table_model.h"
 #include "ram_profile.h"
 #include "settings.h"
+#include "usb_drive.h"
 #include "utils.h"
 #include <algorithm>
 #include <esp_app_format.h>
@@ -27,6 +28,17 @@ SPIClass sdcardSPI;
 #endif
 String fileToCopy;
 String fileToUse;
+
+// Drive the file browser and the installer read from. Backups and settings stay on the SD card.
+#ifdef USB_HOST_DRIVE
+static fs::FS *browseDrive = &SDM;
+static fs::FS *copySourceDrive = &SDM; // where fileToCopy lives
+#define DRIVE (*browseDrive)
+static bool setupDrive() { return browseDrive == &usbDrive ? usbDriveMounted : setupSdCard(); }
+#else
+#define DRIVE SDM
+#define setupDrive setupSdCard
+#endif
 
 static inline void pauseSdInstallInput() {
     if (xHandle != nullptr) vTaskSuspend(xHandle);
@@ -91,8 +103,8 @@ bool setupSdCard() {
 ** Description:   delete file or folder
 ***************************************************************************************/
 bool deleteFromSd(const String &path) {
-    File dir = SDM.open(path);
-    if (!dir.isDirectory()) { return SDM.remove(path.c_str()); }
+    File dir = DRIVE.open(path);
+    if (!dir.isDirectory()) { return DRIVE.remove(path.c_str()); }
 
     dir.rewindDirectory();
     bool success = true;
@@ -103,7 +115,7 @@ bool deleteFromSd(const String &path) {
         if (isDir) {
             success &= deleteFromSd(fullPath);
         } else {
-            success &= SDM.remove(fullPath.c_str());
+            success &= DRIVE.remove(fullPath.c_str());
         }
         yield(); // large folders can take long enough to trip the task watchdog
         fullPath = dir.getNextFileName(&isDir);
@@ -111,7 +123,7 @@ bool deleteFromSd(const String &path) {
 
     dir.close();
     // Apaga a própria pasta depois de apagar seu conteúdo
-    success &= SDM.rmdir(path.c_str());
+    success &= DRIVE.rmdir(path.c_str());
     return success;
 }
 
@@ -122,13 +134,13 @@ bool deleteFromSd(const String &path) {
 bool renameFile(const String &path, const String &filename) {
     String newName = keyboard(filename, 76, "Type the new Name:");
     if (newName == "" || newName == String(KEY_ESCAPE) || newName == filename) { return false; }
-    if (!setupSdCard()) {
+    if (!setupDrive()) {
         // Serial.println("Falha ao inicializar o cartão SD");
         return false;
     }
 
     // Rename the file of folder
-    if (SDM.rename(path, path.substring(0, path.lastIndexOf('/')) + "/" + newName)) {
+    if (DRIVE.rename(path, path.substring(0, path.lastIndexOf('/')) + "/" + newName)) {
         // Serial.println("Renamed from " + filename + " to " + newName);
         return true;
     } else {
@@ -142,13 +154,16 @@ bool renameFile(const String &path, const String &filename) {
 ** Description:   copy file address to memory
 ***************************************************************************************/
 bool copyFile(const String &path) {
-    if (!setupSdCard()) {
+    if (!setupDrive()) {
         // Serial.println("Fail to start SDCard");
         return false;
     }
-    File file = SDM.open(path, FILE_READ);
+    File file = DRIVE.open(path, FILE_READ);
     if (!file.isDirectory()) {
         fileToCopy = path;
+#ifdef USB_HOST_DRIVE
+        copySourceDrive = browseDrive;
+#endif
         file.close();
         return true;
     } else {
@@ -168,7 +183,23 @@ bool pasteFile(const String &path) {
     uint8_t buffer[bufferSize];
 
     // Abrir o arquivo original
+#ifdef USB_HOST_DRIVE
+    // Declared before the files, so it lets go of the drive only after they are closed.
+    struct UsbHold {
+        bool held = false;
+        ~UsbHold() {
+            if (held) usbDriveRelease();
+        }
+    } hold;
+    if (copySourceDrive != browseDrive) {
+        const bool fromUsb = copySourceDrive == &usbDrive;
+        if (fromUsb) hold.held = usbDriveAcquire();
+        if (fromUsb ? !hold.held : !setupSdCard()) return false;
+    }
+    File sourceFile = copySourceDrive->open(fileToCopy, FILE_READ);
+#else
     File sourceFile = SDM.open(fileToCopy, FILE_READ);
+#endif
     if (!sourceFile) {
         // Serial.println("Falha ao abrir o arquivo original para leitura");
         return false;
@@ -176,7 +207,7 @@ bool pasteFile(const String &path) {
 
     // Criar o arquivo de destino
     File destFile =
-        SDM.open(path + "/" + fileToCopy.substring(fileToCopy.lastIndexOf('/') + 1), FILE_WRITE, true);
+        DRIVE.open(path + "/" + fileToCopy.substring(fileToCopy.lastIndexOf('/') + 1), FILE_WRITE, true);
     if (!destFile) {
         // Serial.println("Falha ao criar o arquivo de destino");
         sourceFile.close();
@@ -217,12 +248,12 @@ bool pasteFile(const String &path) {
 bool createFolder(String path) {
     String foldername = keyboard("", 76, "Folder Name: ");
     if (foldername == "" || foldername == String(KEY_ESCAPE)) { return false; }
-    if (!setupSdCard()) {
+    if (!setupDrive()) {
         // Serial.println("Fail to start SDCard");
         return false;
     }
     if (path != "/") path += "/";
-    if (!SDM.mkdir(path + foldername)) {
+    if (!DRIVE.mkdir(path + foldername)) {
         displayError("Couldn't create folder");
         return false;
     }
@@ -255,14 +286,20 @@ bool sortList(const Option &a, const Option &b) {
 void readFs(String &folder, std::vector<Option> &opt) {
     // function using loopOptions
     opt.clear();
-    if (!setupSdCard()) {
+    if (!setupDrive()) {
         // Serial.println("Falha ao iniciar o cartão SD");
+#ifdef USB_HOST_DRIVE
+        if (browseDrive == &usbDrive) return displayError("USB drive removed");
+#endif
         displayError("SD not found or not formatted in FAT32");
         return; // Retornar imediatamente em caso de falha
     }
-    File root = SDM.open(folder);
+    File root = DRIVE.open(folder);
     if (!root || !root.isDirectory()) {
         displayError("Fail open root");
+#ifdef USB_HOST_DRIVE
+        if (browseDrive == &usbDrive) return;
+#endif
         SDM.end();
         sdcardMounted = false;
         return; // Retornar imediatamente se não for possível abrir o diretório
@@ -451,7 +488,11 @@ RESTART:
         {
             String upperFile = fileToUse;
             upperFile.toUpperCase();
-            if (upperFile.endsWith(".BIN")) {
+            bool canBind = upperFile.endsWith(".BIN");
+#ifdef USB_HOST_DRIVE
+            canBind = canBind && browseDrive == &SDM; // key bindings hold SD paths
+#endif
+            if (canBind) {
                 opt.insert(opt.begin() + 1, {"Bind to key", [=]() { bindFileToKeyMenu(fileToUse); }});
             }
         }
@@ -479,6 +520,16 @@ RESTART:
     tft->fillScreen(BGCOLOR);
     return fileToUse;
 }
+
+#ifdef USB_HOST_DRIVE
+void loopUsbDrive() {
+    if (!usbDriveAcquire()) return displayError("Insert a FAT32 USB drive");
+    browseDrive = &usbDrive;
+    loopSD(false);
+    browseDrive = &SDM;
+    usbDriveRelease();
+}
+#endif
 
 static String installedAppNameFromPath(const String &path) { return launcherInstallAppDisplayName(path); }
 
@@ -932,7 +983,7 @@ String sdFirmwareUpdateTarget(const String &path) {
     uint32_t app_size = 0;
     uint32_t app_offset = 0;
     std::vector<LauncherInstallDataPartition> dataPartitions;
-    File file = SDM.open(path);
+    File file = DRIVE.open(path);
     bool parsed = file && readSdInstallImage(file, app_size, app_offset, dataPartitions) && app_size > 0;
     if (file) file.close();
     return parsed ? launcherInstallUpdateTarget(label, app_size, dataPartitions) : "";
@@ -947,7 +998,7 @@ void updateFromSD(const String &path, const String &updateLabel) {
     uint32_t app_offset = 0;
     std::vector<LauncherInstallDataPartition> dataPartitions;
 
-    File file = SDM.open(path);
+    File file = DRIVE.open(path);
 
     if (!file) goto Exit;
     if (!readSdInstallImage(file, app_size, app_offset, dataPartitions)) goto Exit;
