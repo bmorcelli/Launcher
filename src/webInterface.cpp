@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "webInterface.h"
 #include "app_registry.h"
 #include "backup_manager.h"
@@ -301,7 +302,7 @@ bool finalizeWebInstall() {
     }
     clearWebInstallContext();
     saveIntoNVS();
-    displayRedStripe("Restart your device");
+    displayRedStripe(UI_TEXT("Restart your device", "Перезагрузи плату"));
     return true;
 }
 
@@ -513,13 +514,13 @@ void loopOptionsWebUi() {
     p4xWebUi();
 #else
     if (!hostedWifiAvailable) {
-        displayError("ESP-Hosted unavailable: no WiFi", true);
+        displayError(UI_TEXT("ESP-Hosted unavailable: no WiFi", "ESP-Hosted недоступен, нет WiFi"), true);
         return;
     }
     options = {
-        {"my Network", [=]() { webUIMyNet(); }                   },
-        {"AP mode",    [=]() { startWebUi("Launcher", 0, true); }},
-        {"Main Menu",  [=]() { returnToMenu = true; }            },
+        {UI_TEXT("my Network", "Моя сеть"), [=]() { webUIMyNet(); }                   },
+        {UI_TEXT("AP mode", "Точка доступа"),    [=]() { startWebUi("Launcher", 0, true); }},
+        {UI_TEXT("Main Menu", "Главное меню"),  [=]() { returnToMenu = true; }            },
     };
 
     loopOptions(options);
@@ -2258,7 +2259,7 @@ void startWebUiLoopCommon(bool mode_ap) {
             updateFromSd_var = false;
             fileToCopy = "";
 #ifndef HEADLESS
-            displayRedStripe("Restart your Device");
+            displayRedStripe(UI_TEXT("Restart your Device", "Перезагрузи устройство"));
 #else
             launcherConsolePrintln("\n\n--------------------\nRestart your Device");
 #endif
@@ -2285,7 +2286,7 @@ void startWebUi(const String &ssid, int encryptation, bool mode_ap) {
 #if defined(ENABLE_ESP_AT_INTERFACE)
     if (launcherWifiActiveBackend() == LauncherWifiBackend::EspAt) {
         launcherConsolePrintln("WebUI unavailable: ESP-AT backend has no local TCP/IP stack");
-        displayError("WebUI unavailable with ESP-AT WiFi");
+        displayError(UI_TEXT("WebUI unavailable with ESP-AT WiFi", "WebUI недоступен с ESP-AT WiFi"));
         return;
     }
 #endif

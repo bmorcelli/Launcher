@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "partition_install_layout.h"
 
 #include "display.h"
@@ -169,9 +170,9 @@ bool launcherApplyUpdateLayoutMoves(
     }
     if (!anyMove) return true;
 
-    displayRedStripe("Optimizing flash");
+    displayRedStripe(UI_TEXT("Optimizing flash", "Перенос разделов"));
     if (!launcherPartitionMigrateMovedData(current, moves, &error)) return false;
-    displayRedStripe("Writing table");
+    displayRedStripe(UI_TEXT("Writing table", "Запись таблицы"));
     return launcherPartitionWriteGeneratedTable(target, &error);
 }
 

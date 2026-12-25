@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "partitioner.h"
 #include "app_registry.h"
 #include "backup_manager.h"
@@ -51,8 +52,8 @@ uint32_t partitionAlignment(uint8_t type, uint8_t subtype = 0xFF) {
 bool confirmAction(const String &message) {
     bool confirmed = false;
     std::vector<Option> confirmOptions = {
-        {"Confirm", [&]() { confirmed = true; } },
-        {"Cancel",  [&]() { confirmed = false; }},
+        {UI_TEXT("Confirm", "Подтвердить"), [&]() { confirmed = true; } },
+        {UI_TEXT("Cancel", "Отмена"),  [&]() { confirmed = false; }},
     };
     displayRedStripe(message, getComplementaryColor(BGCOLOR), ALCOLOR, true, 8);
     loopOptions(confirmOptions);
@@ -188,7 +189,7 @@ bool rangeSlider(
     end = alignDownLocal(end, step);
 
     if (maxOffset <= minOffset || maxOffset - minOffset < minSize) {
-        displayError("No usable range");
+        displayError(UI_TEXT("No usable range", "Нет места"));
         return false;
     }
     if (start < minOffset) start = minOffset;
@@ -427,7 +428,7 @@ bool validateOrShow(const LauncherPartitionTable &table) {
     String error;
     if (launcherPartitionValidate(table, &error)) return true;
     launcherConsolePrintf("Partition validation failed: %s\n", error.c_str());
-    displayError(error.length() ? error : "Invalid partition");
+    displayError(error.length() ? error : UI_TEXT("Invalid partition", "Неверный раздел"));
     return false;
 }
 
@@ -435,7 +436,7 @@ bool compactOrShow(LauncherPartitionTable &table) {
     String error;
     if (launcherPartitionCompact(table, &error)) return true;
     launcherConsolePrintf("Partition compact failed: %s\n", error.c_str());
-    displayError(error.length() ? error : "Compact failed");
+    displayError(error.length() ? error : UI_TEXT("Compact failed", "Ошибка уплотнения"));
     return false;
 }
 
@@ -443,7 +444,7 @@ bool renamePartitionEntry(LauncherPartitionTable &table, const LauncherPartition
     int index = findEntryIndex(table, target);
     if (index < 0) return false;
     if (isProtectedPartition(table.entries[index])) {
-        displayError("Protected partition");
+        displayError(UI_TEXT("Protected partition", "Раздел защищён"));
         return false;
     }
 
@@ -455,20 +456,20 @@ bool renamePartitionEntry(LauncherPartitionTable &table, const LauncherPartition
 
     const LauncherPartitionEntry *duplicate = launcherPartitionFindByLabel(table, newLabel.c_str());
     if (duplicate && duplicate->offset != target.offset) {
-        displayError("Label already in use");
+        displayError(UI_TEXT("Label already in use", "Метка уже занята"));
         return false;
     }
 
     LauncherPartitionTable edited = table;
     if (!launcherPartitionRenameEntryByOffset(edited, target.offset, newLabel)) {
-        displayError("Rename failed");
+        displayError(UI_TEXT("Rename failed", "Ошибка переименования"));
         return false;
     }
     if (!validateOrShow(edited)) return false;
     if (!compactOrShow(edited)) return false;
 
     table = edited;
-    displayMsg("Partition renamed");
+    displayMsg(UI_TEXT("Partition renamed", "Раздел переименован"));
     return true;
 }
 
@@ -476,7 +477,7 @@ bool editPartitionSize(LauncherPartitionTable &table, const LauncherPartitionEnt
     int index = findEntryIndex(table, target);
     if (index < 0) return false;
     if (isProtectedPartition(table.entries[index])) {
-        displayError("Protected partition");
+        displayError(UI_TEXT("Protected partition", "Раздел защищён"));
         return false;
     }
 
@@ -511,7 +512,7 @@ bool removePartition(LauncherPartitionTable &table, const LauncherPartitionEntry
     int index = findEntryIndex(table, target);
     if (index < 0) return false;
     if (isProtectedPartition(table.entries[index])) {
-        displayError("Protected partition");
+        displayError(UI_TEXT("Protected partition", "Раздел защищён"));
         return false;
     }
     if (!confirmAction("Remove partition?")) return false;
@@ -526,16 +527,16 @@ bool removePartition(LauncherPartitionTable &table, const LauncherPartitionEntry
 
 bool formatPartition(const LauncherPartitionEntry &entry, bool dirty) {
     if (dirty) {
-        displayError("Apply changes first");
+        displayError(UI_TEXT("Apply changes first", "Сначала примени изменения"));
         return false;
     }
     if (isProtectedPartition(entry) || !entry.isData()) {
-        displayError("Cannot format");
+        displayError(UI_TEXT("Cannot format", "Нельзя форматировать"));
         return false;
     }
     if (!confirmAction("Erase partition?")) return false;
 
-    displayRedStripe("Formatting...");
+    displayRedStripe(UI_TEXT("Formatting...", "Форматирование..."));
     bool ok = launcherRawPrepareDataPartition(entry.offset, entry.size);
     displayMsg(ok ? "Formatted" : launcherUpdateLastErrorName());
     return ok;
@@ -586,13 +587,13 @@ bool createPartition(
     String error;
     if (preferredRange) {
         if (!normalizeFreeSliderRange(*preferredRange, requestedSize, alignment, range)) {
-            displayError("No space in range");
+            displayError(UI_TEXT("No space in range", "Недостаточно места"));
             return false;
         }
     } else {
         if (!findFreeSliderRange(table, requestedSize, alignment, range, &error)) {
             launcherConsolePrintf("Partition range selection failed: %s\n", error.c_str());
-            displayError(error.length() ? error : "No free range");
+            displayError(error.length() ? error : UI_TEXT("No free range", "Нет места"));
             return false;
         }
     }
@@ -624,7 +625,7 @@ bool createPartition(
     if (type == 0x00) {
         int nextSubtype = launcherPartitionNextOtaSubtype(table);
         if (nextSubtype < 0) {
-            displayError("No OTA slot");
+            displayError(UI_TEXT("No OTA slot", "Нет раздела OTA"));
             return false;
         }
         created.subtype = static_cast<uint8_t>(nextSubtype);
@@ -632,7 +633,7 @@ bool createPartition(
 
     if (!launcherPartitionAdd(edited, created, &error)) {
         launcherConsolePrintf("Partition create failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Create failed");
+        displayError(error.length() ? error : UI_TEXT("Create failed", "Ошибка создания"));
         return false;
     }
     if (!compactOrShow(edited)) return false;
@@ -664,7 +665,7 @@ bool wipeFlashMemory() {
     LauncherPartitionTable current;
     if (!launcherPartitionReadCurrent(current, &error)) {
         launcherConsolePrintf("Partition table read failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Read failed");
+        displayError(error.length() ? error : UI_TEXT("Read failed", "Ошибка чтения"));
         return false;
     }
 
@@ -676,20 +677,20 @@ bool wipeFlashMemory() {
 
     if (!validateOrShow(target)) return false;
 
-    displayRedStripe("Clearing App registry");
+    displayRedStripe(UI_TEXT("Clearing App registry", "Очистка списка программ"));
     if (!launcherClearAppRegistry()) {
-        displayError("Registry clear failed");
+        displayError(UI_TEXT("Registry clear failed", "Ошибка очистки списка"));
         return false;
     }
 
-    displayRedStripe("Writing table");
+    displayRedStripe(UI_TEXT("Writing table", "Запись таблицы"));
     if (!launcherPartitionWriteGeneratedTable(target, &error)) {
         launcherConsolePrintf("Partition table write failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Write failed");
+        displayError(error.length() ? error : UI_TEXT("Write failed", "Ошибка записи"));
         return false;
     }
 
-    displayRedStripe("Restart needed");
+    displayRedStripe(UI_TEXT("Restart needed", "Нужна перезагрузка"));
     waitForSelectRelease();
 
     return releaseHeapObjectsAndReboot();
@@ -704,11 +705,11 @@ bool formatNvsPartition() {
             esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, nullptr);
     }
     if (!partition) {
-        displayError("NVS not found");
+        displayError(UI_TEXT("NVS not found", "Нет NVS"));
         return false;
     }
 
-    displayRedStripe("Formatting NVS");
+    displayRedStripe(UI_TEXT("Formatting NVS", "Форматирование NVS"));
     esp_err_t err = nvs_flash_deinit();
     if (err != ESP_OK && err != ESP_ERR_NVS_NOT_INITIALIZED) {
         launcherConsolePrintf("NVS deinit failed: %s\n", esp_err_to_name(err));
@@ -719,7 +720,7 @@ bool formatNvsPartition() {
         return false;
     }
 
-    displayRedStripe("Restart needed");
+    displayRedStripe(UI_TEXT("Restart needed", "Нужна перезагрузка"));
     waitForSelectRelease();
 
     return releaseHeapObjectsAndReboot();
@@ -731,17 +732,17 @@ bool formatNvsPartition() {
 bool eraseBleBonds() {
     size_t count = launcherBleBondsCount();
     if (count == 0) {
-        displayMsg("No BLE bonds stored", true);
+        displayMsg(UI_TEXT("No BLE bonds stored", "Нет пар BLE"), true);
         return false;
     }
 
     if (!confirmAction("Erase " + String((unsigned)count) + " BLE bond(s)?")) return false;
     if (!launcherBleBondsEraseAll()) {
-        displayError("Bond erase failed", true);
+        displayError(UI_TEXT("Bond erase failed", "Ошибка удаления пар"), true);
         return false;
     }
 
-    displayMsg("BLE bonds erased", true);
+    displayMsg(UI_TEXT("BLE bonds erased", "Пары BLE удалены"), true);
     return true;
 }
 
@@ -755,25 +756,25 @@ bool applyPartitionChanges(const LauncherPartitionTable &table) {
     LauncherPartitionTable current;
     if (!launcherPartitionReadCurrent(current, &error)) {
         launcherConsolePrintf("Partition table read failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Read failed");
+        displayError(error.length() ? error : UI_TEXT("Read failed", "Ошибка чтения"));
         return false;
     }
 
-    displayRedStripe("Optimizing flash");
+    displayRedStripe(UI_TEXT("Optimizing flash", "Перенос разделов"));
     if (!launcherPartitionMigrateMovedData(current, target, &error)) {
         launcherConsolePrintf("Partition data move failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Move failed");
+        displayError(error.length() ? error : UI_TEXT("Move failed", "Ошибка переноса"));
         return false;
     }
 
-    displayRedStripe("Writing table");
+    displayRedStripe(UI_TEXT("Writing table", "Запись таблицы"));
     if (!launcherPartitionWriteGeneratedTable(target, &error)) {
         launcherConsolePrintf("Partition table write failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Write failed");
+        displayError(error.length() ? error : UI_TEXT("Write failed", "Ошибка записи"));
         return false;
     }
 
-    displayRedStripe("Restart needed");
+    displayRedStripe(UI_TEXT("Restart needed", "Нужна перезагрузка"));
     waitForSelectRelease();
 
     return releaseHeapObjectsAndReboot();
@@ -789,7 +790,7 @@ void partList() {
     returnToMenu = false;
     if (!launcherPartitionReadCurrent(table, &error)) {
         launcherConsolePrintf("Partition table read failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "Partition read failed");
+        displayError(error.length() ? error : UI_TEXT("Partition read failed", "Ошибка чтения раздела"));
         return;
     }
 
@@ -850,9 +851,9 @@ void partList() {
                              String typeName = dataSubtypeName(entry.subtype);
                              String path = backupPartition(linkedAppNum, entry.label, typeName.c_str());
                              if (path.isEmpty()) {
-                                 displayError("Backup failed");
+                                 displayError(UI_TEXT("Backup failed", "Ошибка копирования"));
                              } else {
-                                 displayMsg("Backup saved!");
+                                 displayMsg(UI_TEXT("Backup saved!", "Копия сохранена"));
                              }
                          } else {
                              String outputPath = String("/bkp/") + entry.label;
@@ -930,11 +931,11 @@ void partList() {
         if (dirty) {
             partitionOptions.push_back({"Apply Changes", [&]() { applyPartitionChanges(table); }, ALCOLOR});
             partitionOptions.push_back(
-                {"Discard Changes", [&]() {
+                {UI_TEXT("Discard Changes", "Отменить правки"), [&]() {
                      if (confirmAction("Discard changes?")) {
                          String readError;
                          if (launcherPartitionReadCurrent(table, &readError)) dirty = false;
-                         else { displayError(readError.length() ? readError : "Reload failed"); }
+                         else { displayError(readError.length() ? readError : UI_TEXT("Reload failed", "Ошибка загрузки")); }
                      }
                  }}
             );
@@ -942,14 +943,14 @@ void partList() {
         partitionOptions.push_back({"Erase BLE Bonds", []() { eraseBleBonds(); }});
         if (dev_mode) {
             partitionOptions.push_back(
-                {"Wipe Flash memory",
+                {UI_TEXT("Wipe Flash memory", "Стереть флеш-память"),
                  [&]() {
                      if (wipeFlashMemory()) returnToMenu = true;
                  },
                  ALCOLOR}
             );
             partitionOptions.push_back(
-                {"Format NVS Partition",
+                {UI_TEXT("Format NVS Partition", "Форматировать NVS"),
                  [&]() {
                      if (formatNvsPartition()) returnToMenu = true;
                  },
@@ -957,7 +958,7 @@ void partList() {
             );
         }
         partitionOptions.push_back(
-            {"Back",
+            {UI_TEXT("Back", "Назад"),
              [&]() {
                  if (!dirty || confirmAction("Discard changes?")) returnToMenu = true;
              },
@@ -981,12 +982,12 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
     }
     if (partition == NULL) {
         launcherConsolePrintf("Partição %s não encontrada\n", partitionLabel);
-        displayError("Partition not found");
+        displayError(UI_TEXT("Partition not found", "Раздел не найден"));
         return;
     }
 
     if (!setupSdCard()) {
-        displayError("No SD card");
+        displayError(UI_TEXT("No SD card", "Нет SD-карты"));
         return;
     }
     if (!SDM.exists("/bkp")) SDM.mkdir("/bkp");
@@ -1006,7 +1007,7 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
     File outputFile = SDM.open(output.c_str(), FILE_WRITE, true);
     if (!outputFile) {
         launcherConsolePrintf("Falha ao abrir o arquivo %s no cartão SD\n", outputPath);
-        displayError("Can't open file");
+        displayError(UI_TEXT("Can't open file", "Не открыть файл"));
         return;
     }
 
@@ -1019,7 +1020,7 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
     size_t bytesToRead = 0;
     esp_err_t result;
     progressHandler(0, partition->size);
-    displayRedStripe("Backing up");
+    displayRedStripe(UI_TEXT("Backing up", "Создание копии"));
     for (size_t offset = 0; offset < partition->size; offset += bufferSize) {
         bytesToRead = (offset + bufferSize > partition->size) ? (partition->size - offset) : bufferSize;
         result = esp_partition_read(partition, offset, buffer, bytesToRead);
@@ -1032,13 +1033,13 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
             );
             outputFile.close();
             SDM.remove(output);
-            displayError("Backup failed");
+            displayError(UI_TEXT("Backup failed", "Ошибка копирования"));
             return;
         }
         if (outputFile.write(buffer, bytesToRead) != bytesToRead) {
             outputFile.close();
             SDM.remove(output);
-            displayError("Backup failed");
+            displayError(UI_TEXT("Backup failed", "Ошибка копирования"));
             return;
         }
         progressHandler(offset + bytesToRead, partition->size);
@@ -1056,8 +1057,8 @@ void dumpPartition(const char *partitionLabel, const char *outputPath) {
 
     bool attach = false;
     options = {
-        {"Attach to a file", [&]() { attach = true; }      },
-        {"Main Menu",        [=]() { returnToMenu = true; }}
+        {UI_TEXT("Attach to a file", "Связать с файлом"), [&]() { attach = true; }      },
+        {UI_TEXT("Main Menu", "Главное меню"),        [=]() { returnToMenu = true; }}
     };
     loopOptions(options);
 
@@ -1074,7 +1075,7 @@ void restorePartition(const char *partitionLabel) {
 
     File source = SDM.open(filepath, "r");
     if (!source) {
-        displayError("Can't open file");
+        displayError(UI_TEXT("Can't open file", "Не открыть файл"));
         return;
     }
     bool restored = performDATAUpdate(source, source.size(), partitionLabel);
@@ -1111,7 +1112,7 @@ void partitionCrawler() {
         return;
     }
 
-    displayRedStripe("Updating...");
+    displayRedStripe(UI_TEXT("Updating...", "Обновление..."));
 
     const esp_partition_t *test_partition =
         esp_partition_find_first(ESP_PARTITION_TYPE_APP, TARGET_PARTITION, NULL);
@@ -1129,17 +1130,17 @@ void partitionCrawler() {
 
     ESP_LOGI(TAG, "Copying running partition to test partition");
     progressHandler(0, 500);
-    displayRedStripe("Launcher Update");
+    displayRedStripe(UI_TEXT("Launcher Update", "Обновление лаунчера"));
     if (!launcherUpdateCopyPartition(running_partition, test_partition, progressHandler)) {
         ESP_LOGE(TAG, "Failed to copy partition data");
-        displayError("Use M5Burner!");
+        displayError(UI_TEXT("Use M5Burner!", "Используй M5Burner"));
         return;
     }
 
     bool removedRunningOta = false;
-    displayRedStripe("Updating table");
+    displayRedStripe(UI_TEXT("Updating table", "Запись таблицы"));
     if (!launcherUpdateRepairPartitionTable(running_partition->address, &removedRunningOta)) {
-        displayError("Partition fix failed");
+        displayError(UI_TEXT("Partition fix failed", "Ошибка разметки"));
         return;
     }
 
@@ -1180,7 +1181,7 @@ bool attachPartition(const String &_from, String _to) {
     launcherConsolePrintf("From: %s\nTo: %s\n", _from.c_str(), _to.c_str());
     File to = SDM.open(_to, FILE_READ);
     if (!to) {
-        displayError("Can't open target");
+        displayError(UI_TEXT("Can't open target", "Не открыть назначение"));
         return false;
     }
 
@@ -1211,7 +1212,7 @@ bool attachPartition(const String &_from, String _to) {
 
         File original = SDM.open(_to, FILE_READ);
         if (!original) {
-            displayError("Can't open target");
+            displayError(UI_TEXT("Can't open target", "Не открыть назначение"));
             return false;
         }
         const uint32_t app_size = (original.size() + 0xFFFFu) & ~0xFFFFu;
@@ -1236,7 +1237,7 @@ bool attachPartition(const String &_from, String _to) {
 
         File rebuilt = SDM.open(new_path, FILE_WRITE, true);
         if (!rebuilt) {
-            displayError("Can't create target");
+            displayError(UI_TEXT("Can't create target", "Не создать файл"));
             original.close();
             return false;
         }
@@ -1252,7 +1253,7 @@ bool attachPartition(const String &_from, String _to) {
 
         uint8_t *table = (uint8_t *)heap_caps_malloc(PARTITION_SIZE, MALLOC_CAP_INTERNAL);
         if (table == NULL) {
-            displayError("No memory");
+            displayError(UI_TEXT("No memory", "Не хватает памяти"));
             rebuilt.close();
             original.close();
             return false;
@@ -1319,7 +1320,7 @@ bool attachPartition(const String &_from, String _to) {
 
     File target = SDM.open(_to, FILE_WRITE);
     if (!target) {
-        displayError("Can't reopen target");
+        displayError(UI_TEXT("Can't reopen target", "Ошибка открытия"));
         return false;
     }
 
@@ -1351,7 +1352,7 @@ bool attachPartition(const String &_from, String _to) {
     // copy data from source file
     File from = SDM.open(_from, FILE_READ);
     if (!from) {
-        displayError("Can't open source");
+        displayError(UI_TEXT("Can't open source", "Не открыть источник"));
         target.close();
         return false;
     }

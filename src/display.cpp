@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "display.h"
 #include "app_registry.h"
 #include "cardkb2.h"
@@ -19,6 +20,77 @@
 // them. See the library's README for the flag vocabulary.
 tft_display *tft = new tft_display();
 
+#ifdef HAS_RUSSIAN_UI
+#include "russian_font.h"
+
+// Keep strings in UTF-8. Only the renderer deals in fixed-width screen cells.
+static unsigned nextCell(const String &s, unsigned pos) {
+    const uint8_t c = s[pos++];
+    if ((c == 0xd0 || c == 0xd1) && pos < s.length() && (s[pos] & 0xc0) == 0x80) ++pos;
+    return pos;
+}
+
+static unsigned uiLength(const String &s) {
+    if (!russianUi) return s.length();
+    unsigned count = 0;
+    for (unsigned pos = 0; pos < s.length(); pos = nextCell(s, pos)) ++count;
+    return count;
+}
+
+static unsigned uiOffset(const String &s, unsigned cells) {
+    if (!russianUi) return cells;
+    unsigned pos = 0;
+    while (cells-- && pos < s.length()) pos = nextCell(s, pos);
+    return pos;
+}
+
+static void printUi(const String &s) {
+    if (uiLength(s) == s.length()) {
+        tft->print(s);
+        return;
+    }
+    const int scale = tft->getTextSize();
+    const auto fg = tft->getTextColor();
+    const auto bg = tft->getTextBgColor();
+    int x = tft->getCursorX();
+    const int y = tft->getCursorY();
+    for (unsigned i = 0; i < s.length();) {
+        const unsigned end = nextCell(s, i);
+        const int glyph = end == i + 2 ? getCyrillicGlyphIndex(((s[i] & 31) << 6) | (s[i + 1] & 63)) : -1;
+        if (glyph < 0) {
+            tft->print(end == i + 1 ? s[i] : '?');
+        } else {
+            if (fg != bg) tft->fillRect(x, y, LW * scale, LH * scale, bg);
+            for (int col = 0; col < 5; ++col) {
+                const uint8_t bits = cyrillic_glyphs[glyph][col];
+                for (int row = 0; row < 8; ++row) {
+                    if (bits & (1 << row))
+                        tft->fillRect(x + col * scale, y + row * scale, scale, scale, fg);
+                }
+            }
+        }
+        x += LW * scale;
+        tft->setCursor(x, y);
+        i = end;
+    }
+}
+
+void drawUiCentered(const String &text, int x, int y, int font) {
+    const int cells = uiLength(text);
+    if (cells == static_cast<int>(text.length())) {
+        tft->drawCentreString(text, x, y, font);
+        return;
+    }
+    tft->setCursor(x - cells * LW * tft->getTextSize() / 2, y);
+    printUi(text);
+}
+#else
+#define uiLength(s) (s).length()
+#define uiOffset(s, n) (n)
+#define printUi(s) tft->print(s)
+#endif
+
+
 /***************************************************************************************
 ** Function name: displayScrollingText
 ** Description:   Scroll large texts into screen
@@ -30,7 +102,7 @@ void displayScrollingText(const String &text, Opt_Coord &coord) {
     (void)coord;
     return;
 #endif
-    int len = text.length();
+    int len = uiLength(text);
     static String displayText = "";
     static int i = 0;
     static long _lastmillis = 0;
@@ -50,7 +122,7 @@ void displayScrollingText(const String &text, Opt_Coord &coord) {
         const uint8_t prevSize = tft->getTextSize();
         if (coord.textSize) tft->setTextSize(coord.textSize); // scroll in the label's own font
         String scrollingPart =
-            displayText.substring(i, i + (coord.size - 1)); // Display charLimit characters at a time
+            displayText.substring(uiOffset(displayText, i), uiOffset(displayText, i + coord.size - 1)); // Display charLimit characters at a time
         tft->fillRect(
             coord.x,
             coord.y,
@@ -60,7 +132,7 @@ void displayScrollingText(const String &text, Opt_Coord &coord) {
         ); // Clear display area
         tft->setCursor(coord.x, coord.y);
         tft->setCursor(coord.x, coord.y);
-        tft->print(scrollingPart);
+        printUi(scrollingPart);
         if (i >= scrollLen - coord.size) i = -1; // Loop back
         _lastmillis = launcherMillis();
 #if defined(E_PAPER_DISPLAY)
@@ -477,7 +549,7 @@ void displayCurrentVersion(
     }
 
     setTftDisplay(-1, -1, ALCOLOR, _fm, BGCOLOR);
-    tft->drawCentreString("Options", tftWidth / 2, tftHeight - (10 + _fm * 9), 1);
+    drawUiCentered(UI_TEXT("Options", "Выбор"), tftWidth / 2, tftHeight - (10 + _fm * 9), 1);
     tft->drawRoundRect(
         tftWidth / 2 - 3 * _fm * 11, tftHeight - (12 + _fm * 9), _fm * 6 * 11, _fm * 8 + 3, 3, ALCOLOR
     );
@@ -520,7 +592,7 @@ void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor, bo
 #endif
 
     // stripe drawing
-    int size = text.length() * LW * _fm < (tft->width() - 2 * _fm * LW) ? _fm : _fp;
+    int size = uiLength(text) * LW * _fm < (tft->width() - 2 * _fm * LW) ? _fm : _fp;
     int paddingX = 8;
     int paddingY = 5;
 #if defined(LAUNCHER_ROUND_DISPLAY)
@@ -539,17 +611,17 @@ void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor, bo
     auto appendWord = [&]() {
         if (word.isEmpty()) return;
 
-        while (static_cast<int>(word.length()) > maxLineChars) {
+        while (static_cast<int>(uiLength(word)) > maxLineChars) {
             if (!line.isEmpty()) {
                 lines.push_back(line);
                 line = "";
             }
-            lines.push_back(word.substring(0, maxLineChars));
-            word = word.substring(maxLineChars);
+            lines.push_back(word.substring(0, uiOffset(word, maxLineChars)));
+            word = word.substring(uiOffset(word, maxLineChars));
         }
 
         int extraSpace = line.isEmpty() ? 0 : 1;
-        if (!line.isEmpty() && static_cast<int>(line.length() + extraSpace + word.length()) > maxLineChars) {
+        if (!line.isEmpty() && static_cast<int>(uiLength(line) + extraSpace + uiLength(word)) > maxLineChars) {
             lines.push_back(line);
             line = "";
         }
@@ -591,7 +663,7 @@ void displayRedStripe(const String &text, uint16_t fgcolor, uint16_t bgcolor, bo
     int visibleLines = (rectH - 2 * paddingY) / lineHeight;
     int textY = rectY + (rectH - visibleLines * lineHeight) / 2;
     for (int i = 0; i < visibleLines && i < static_cast<int>(lines.size()); ++i) {
-        tft->drawCentreString(lines[i], tftWidth / 2, textY + i * lineHeight, 1);
+        drawUiCentered(lines[i], tftWidth / 2, textY + i * lineHeight, 1);
     }
 
     tft->display(false);
@@ -927,7 +999,7 @@ Opt_Coord drawOptions(
             tft->fillRect(boxX + paddingSide, rowTop, lineWidth, lineHeight, bgcolor);
             tft->setCursor(navX, rowTop);
             tft->setTextColor(alcolor, bgcolor);
-            tft->drawCentreString(text, tftWidth / 2, rowTop, 1);
+            drawUiCentered(text, tftWidth / 2, rowTop, 1);
         }
 
         MenuOptions navItem("", isUp ? "-" : "+", nullptr, true, false);
@@ -943,7 +1015,7 @@ Opt_Coord drawOptions(
         rowIndex++;
     };
 #ifdef HAS_TOUCH
-    if (showPageUp) { addNavLine("-- Page Up --", true, !partialRedraw); }
+    if (showPageUp) { addNavLine(UI_TEXT("-- Page Up --", "-- Выше --"), true, !partialRedraw); }
 #endif
     for (int i = 0; i < optionCount && (start + i) < arraySize; ++i) {
         ALIVIATE_TASK;
@@ -1015,20 +1087,26 @@ Opt_Coord drawOptions(
         // scrolling in it (displayScrollingText) when it still does not fit.
         int labelY = rowTop;
         uint8_t labelSize = _fm;
-        if (ShrinkToFit && static_cast<int>(opt[optionIndex].label.length()) > labelCharLimit && _fp < _fm) {
+        if (ShrinkToFit && static_cast<int>(uiLength(opt[optionIndex].label)) > labelCharLimit && _fp < _fm) {
             labelSize = _fp;
             tft->setTextSize(_fp);
             labelY += (lineHeight - LH * _fp) / 2;
             labelCharLimit = labelWidth / (LW * _fp);
         }
         ++labelCharLimit; // snprintf and the marquee both reserve one byte for NUL.
+#ifdef HAS_RUSSIAN_UI
+        const String &label = opt[optionIndex].label;
+        String txt = label.substring(0, uiOffset(label, labelCharLimit - 1));
+        for (int n = uiLength(txt); n < labelCharLimit - 1; ++n) txt += ' ';
+#else
         char txt[labelCharLimit];
         snprintf(txt, sizeof(txt), "%-*s", labelCharLimit, opt[optionIndex].label.c_str());
+#endif
 
         if (rowNeedsPaint) {
             tft->setCursor(labelX, labelY);
             tft->setTextColor(color, bgcolor);
-            tft->print(txt);
+            printUi(txt);
         }
         tft->setTextSize(_fm);
 
@@ -1054,7 +1132,7 @@ Opt_Coord drawOptions(
         rowIndex++;
     }
 #ifdef HAS_TOUCH
-    if (showPageDown) { addNavLine("-- Page Down --", false, !partialRedraw); }
+    if (showPageDown) { addNavLine(UI_TEXT("-- Page Down --", "-- Ниже --"), false, !partialRedraw); }
 #endif
     if (partialRedraw) {
         tft->display(false);
@@ -1089,7 +1167,7 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
 
     uint8_t size = opt.size();
     if (size < 1) {
-        displayRedStripe("No options available");
+        displayRedStripe(UI_TEXT("No options available", "Нет вариантов"));
         return;
     }
 #if defined(LAUNCHER_ROUND_DISPLAY)
@@ -1156,11 +1234,11 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
         int f_size = maxIconTextSize;
         const int textLimit = w - 10;
         tft->setTextSize(f_size);
-        if (static_cast<int>(opt[i].name.length()) * LW * f_size > textLimit && f_size > _fm) {
+        if (static_cast<int>(uiLength(opt[i].name)) * LW * f_size > textLimit && f_size > _fm) {
             f_size = _fm;
             tft->setTextSize(f_size);
         }
-        if (static_cast<int>(opt[i].name.length()) * LW * f_size > textLimit && f_size > _fp) {
+        if (static_cast<int>(uiLength(opt[i].name)) * LW * f_size > textLimit && f_size > _fp) {
             f_size = _fp;
             tft->setTextSize(f_size);
         }
@@ -1176,7 +1254,7 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
             tft->fillRoundRect(x, y, w - 6, h - 6, 5, selectedColor);
             tft->setTextColor(BGCOLOR, selectedColor);
             // Draw text in the center of the icon
-            tft->drawCentreString(opt[i].name, x + (w - 6) / 2, y + (h - 6) / 2 - LH * f_size / 2, 1);
+            drawUiCentered(opt[i].name, x + (w - 6) / 2, y + (h - 6) / 2 - LH * f_size / 2, 1);
         } else {
             int drawX = x;
             int drawY = y;
@@ -1204,7 +1282,7 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
             tft->drawRoundRect(drawX + 3, drawY + 3, drawW - 6, drawH - 6, 5, itemColor);
             tft->setTextColor(itemColor, BGCOLOR);
             // Draw text in the center of the icon
-            tft->drawCentreString(opt[i].name, drawX + drawW / 2, drawY + drawH / 2 - LH * f_size / 2, 1);
+            drawUiCentered(opt[i].name, drawX + drawW / 2, drawY + drawH / 2 - LH * f_size / 2, 1);
         }
         // tft->drawRect(opt[i].x,opt[i].y,opt[i].w,opt[i].h,BLUE); // debug purpose
     }
@@ -1213,7 +1291,7 @@ void drawMainMenu(std::vector<MenuOptions> &opt, int index, bool forceFullRedraw
     tft->setTextColor(FGCOLOR, BGCOLOR);
     // Draw the description of the selected item (always changes with the selection)
     tft->fillRect(10, tftHeight - (6 + LH * _fp), tftWidth - 20, LH * _fp, BGCOLOR);
-    tft->drawCentreString(opt[index].text, tftWidth / 2, tftHeight - (6 + LH * _fp), 1);
+    drawUiCentered(opt[index].text, tftWidth / 2, tftHeight - (6 + LH * _fp), 1);
     if (fullRedraw) {
         // Draw Launcher version and battery value
         // Short panels have no room for the version next to the battery gauge.
@@ -1726,14 +1804,14 @@ void loopVersions(const String &_fid) {
 
             // Definição da matriz "Options"
             options = {
-                {"OTA Install", [=]() {
+                {UI_TEXT("OTA Install", "Установка OTA"), [=]() {
                      installFirmwareFromManifest(
                          String(fid), String(version), String(name) + " - " + String(version)
                      );
                  }}
             };
             if (sdcardMounted) {
-                options.push_back({"Download->SD", [=]() {
+                options.push_back({UI_TEXT("Download->SD", "Скачать на SD"), [=]() {
                                        downloadFirmware(
                                            String(fid),
                                            String(file),
@@ -1742,7 +1820,7 @@ void loopVersions(const String &_fid) {
                                            String(version)
                                        );
                                    }});
-                options.push_back({"Add to Favorite", [=] {
+                options.push_back({UI_TEXT("Add to Favorite", "В избранное"), [=] {
                                        JsonObject fav = favorite.add<JsonObject>();
                                        fav["name"] =
                                            String(name) + " - " + String(author) + " (" + ota_tag + ")";
@@ -1751,7 +1829,7 @@ void loopVersions(const String &_fid) {
                                        saveConfigs();
                                    }});
             }
-            options.push_back({"Back to List", [=]() { returnToMenu = true; }});
+            options.push_back({UI_TEXT("Back to List", "К списку"), [=]() { returnToMenu = true; }});
 
             loopOptions(options);
             // On fail installing will run the following line
@@ -1794,11 +1872,11 @@ RESTART:
         if (page == 1) items = total_firmware;
         else items = total_firmware - items * (page - 1);
     }
-    options.push_back({"[Refine Search]", [&]() { refine = true; }, ALCOLOR});
+    options.push_back({UI_TEXT("[Refine Search]", "[Поиск и порядок]"), [&]() { refine = true; }, ALCOLOR});
 
     if (sdcardMounted && !doc["items"][0]["file"].as<String>().isEmpty() && isUpdate) {
         options.push_back(
-            {"[Update all]",
+            {UI_TEXT("[Update all]", "[Обновить всё]"),
              [=]() {
                  int count = (int)doc["items"].size();
                  for (int i = 0; i < count; i++) {
@@ -1816,7 +1894,7 @@ RESTART:
 
     if (current_page > 1) {
         // Volta uma página
-        options.push_back({"[Previous Page]", [=]() { current_page -= 1; }, ALCOLOR});
+        options.push_back({UI_TEXT("[Previous Page]", "[Назад]"), [=]() { current_page -= 1; }, ALCOLOR});
     }
     for (int i = 0; i < items; i++) {
         bool stared = doc["items"][i]["star"].as<bool>();
@@ -1826,9 +1904,9 @@ RESTART:
     };
     if (total_firmware > doc["page_size"].as<int>() * current_page) {
         // Avança uma pagina
-        options.push_back({"[Next Page]", [=]() { current_page += 1; }, ALCOLOR});
+        options.push_back({UI_TEXT("[Next Page]", "[Далее]"), [=]() { current_page += 1; }, ALCOLOR});
     }
-    options.push_back({"[Main Menu]", [=]() { returnToMenu = true; }, ALCOLOR});
+    options.push_back({UI_TEXT("[Main Menu]", "[Главное меню]"), [=]() { returnToMenu = true; }, ALCOLOR});
 
     tft->fillScreen(BGCOLOR);
     resetGlobals();
@@ -1837,17 +1915,17 @@ RESTART:
     if (refine) {
         refine = false;
         std::vector<Option> opt = {
-            {"Order by downloads",
+            {UI_TEXT("Order by downloads", "По загрузкам"),
              [&]() {
                  order_by = "downloads";
                  refined = true;
              }, order_by == "downloads" ? FGCOLOR : NO_COLOR},
-            {"Order by name",
+            {UI_TEXT("Order by name", "По имени"),
              [&]() {
                  order_by = "name";
                  refined = true;
              }, order_by == "name" ? FGCOLOR : NO_COLOR},
-            {"Order by latest",
+            {UI_TEXT("Order by latest", "Сначала новые"),
              [&]() {
                  order_by = "date";
                  refined = true;
@@ -1857,7 +1935,7 @@ RESTART:
                  star = !star;
                  refined = true;
              }},
-            {"Text Search",
+            {UI_TEXT("Text Search", "Поиск по тексту"),
              [&]() {
                  String _q = keyboard(query, 76, "Search Firmware");
                  if (_q != String(KEY_ESCAPE)) {
@@ -1865,7 +1943,7 @@ RESTART:
                      refined = true;
                  }
              }},
-            {"Back to list", [&]() { yield(); }}
+            {UI_TEXT("Back to list", "К списку"), [&]() { yield(); }}
         };
         resetGlobals();
         loopOptions(opt);
@@ -1978,7 +2056,7 @@ void displayWebUiInfo(const String &ip) {
     tftprintln("Usr: " + String(wui_usr), 10, 1);
     tftprintln("Pwd: " + String(wui_pwd), 10, 1);
     setTftDisplay(7, tftHeight - 39, ALCOLOR, _fp);
-    tft->drawCentreString("press Sel to stop", tftWidth / 2, tftHeight - 15, 1);
+    drawUiCentered(UI_TEXT("press Sel to stop", "SEL для остановки"), tftWidth / 2, tftHeight - 15, 1);
 #endif
     tft->display(false);
 }

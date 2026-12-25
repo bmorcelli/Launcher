@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include <globals.h>
 
 #include "display.h"
@@ -503,17 +504,20 @@ void loop() {
 #endif
 
     const bool tiny = (panelHeight() < 135) || (panelWidth() < 135);
+#ifdef HAS_RUSSIAN_UI
+    const bool menuRussian = russianUi;
+#endif
     std::vector<MenuOptions> menuItems = {
 #if !defined(DISABLE_SDCARD_ICON)
         {"SD",
-                                         tiny ? "Launch from SDCard" : "Launch from or mng SDCard",
+                                         tiny ? UI_TEXT("Launch from SDCard", "Карта SD") : UI_TEXT("Launch from or mng SDCard", "Файлы и прошивки на SD"),
                                          [=]() { loopSD(false); },
                                          sdcardMounted},
 #endif
 #ifndef DISABLE_OTA
-        {"OTA", "Online Installer", [=]() { ota_function(); }},
+        {"OTA", UI_TEXT("Online Installer", "Установка из сети"), [=]() { ota_function(); }},
 #endif
-        {"WUI", tiny ? "Start WebUI" : "Start Web User Interface", [=]() { loopOptionsWebUi(); }},
+        {"WUI", tiny ? UI_TEXT("Start WebUI", "Запустить WebUI") : UI_TEXT("Start Web User Interface", "Запустить веб-интерфейс"), [=]() { loopOptionsWebUi(); }},
 #if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
         {"USB",
                                          tiny ? "SD->USB" : "SD->USB Interface",
@@ -523,12 +527,12 @@ void loop() {
                  tft->drawPixel(0, 0, 0);
                  tft->fillScreen(BGCOLOR);
              } else {
-                 displayError("Insert SD Card");
+                 displayError(UI_TEXT("Insert SD Card", "Вставь SD-карту"));
              }
          }, sdcardMounted},
 #endif
-        {tiny ? "PM" : "PMan", "Partition Manager.", [=]() { partList(); }},
-        {"CFG", tiny ? "Change Settings." : "Change Launcher Settings.", [=]() { settings_menu(); }}
+        {tiny ? "PM" : UI_TEXT("PMan", "Разд"), UI_TEXT("Partition Manager.", "Управление разделами"), [=]() { partList(); }},
+        {UI_TEXT("CFG", "Наст"), tiny ? UI_TEXT("Change Settings.", "Настройки") : UI_TEXT("Change Launcher Settings.", "Настройки лаунчера"), [=]() { settings_menu(); }}
     };
     if (first_loop) RAM_LOG("first-mainMenu-built");
 
@@ -554,12 +558,15 @@ void loop() {
     menuItems.push_back(
         // Add power off option for devices that are not easy to turn off
         // on e-paper, it keeps the Launcher bootscreen printed
-        {"OFF", "Turn off Device", [=]() { powerOff(); }}
+        {UI_TEXT("OFF", "Выкл"), UI_TEXT("Turn off Device", "Выключить"), [=]() { powerOff(); }}
     );
 
     opt = menuItems.size(); // number of options in the menu
     update_sd = sdcardMounted;
     while (1) {
+#ifdef HAS_RUSSIAN_UI
+        if (menuRussian != russianUi) return; // Rebuild translated tiles.
+#endif
         if (redraw) {
             if (update_sd != sdcardMounted) {
                 for (auto o : menuItems) {
@@ -569,7 +576,7 @@ void loop() {
                 update_sd = sdcardMounted;
             }
             if (!dev_mode && pass_by == 5) {
-                displayMsg("Dev mode Activated");
+                displayMsg(UI_TEXT("Dev mode Activated", "Режим разработчика"));
                 dev_mode = true;
                 saveConfigs();
                 first_loop = 1;
@@ -706,7 +713,7 @@ void loop() {
                     if (SDM.exists(boundPath)) {
                         updateFromSD(boundPath); // reboots on success; only returns on failure
                     } else {
-                        displayError("File not found");
+                        displayError(UI_TEXT("File not found", "Файл не найден"));
                         removeKeyBinding(pressedKey);
                         displayMsg(String("'") + pressedKey + "' removed");
                     }
