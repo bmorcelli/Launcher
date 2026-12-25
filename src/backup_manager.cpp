@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "backup_manager.h"
 #include "display.h"
 #include "idf/launcher_platform.h"
@@ -334,13 +335,13 @@ static bool resolveDataRegion(const char *label, uint32_t &flashOffset, uint32_t
 }
 
 static String backupFail(const char *label) {
-    displayError("Backup failed: " + String(label));
+    displayError(UI_TEXT("Backup failed: ", "Ошибка копирования: ") + String(label));
     return "";
 }
 
 // Same idea for the restore paths below.
 static bool restoreFail(const char *label) {
-    displayError("Restore failed: " + String(label));
+    displayError(UI_TEXT("Restore failed: ", "Ошибка восстановления: ") + String(label));
     return false;
 }
 
@@ -369,7 +370,7 @@ String backupPartition(const String &appNum, const char *partitionLabel, const c
     if (!buf) {
         outFile.close();
         SDM.remove(outPath);
-        displayError("Backup failed: no RAM");
+        displayError(UI_TEXT("Backup failed: no RAM", "Мало памяти для копии"));
         return "";
     }
     size_t written = 0;
@@ -398,7 +399,7 @@ String backupPartition(const String &appNum, const char *partitionLabel, const c
     outFile.close();
 
     updateInstalledBackupPath(appNum, String(partitionLabel), outPath);
-    displayMsg("Backup saved");
+    displayMsg(UI_TEXT("Backup saved", "Копия сохранена"));
     RAM_LOG("backupPartition-end");
     return outPath;
 }
@@ -473,7 +474,7 @@ bool restorePartitionFromBackup(const char *partitionLabel, const char *backupFi
     HeapBuffer buf = makeInternalBuffer(kBackupBufferSize);
     if (!buf) {
         inFile.close();
-        displayError("Restore failed: no RAM");
+        displayError(UI_TEXT("Restore failed: no RAM", "Мало памяти для восстановления"));
         return false;
     }
     size_t written = 0;
@@ -498,9 +499,9 @@ bool restorePartitionFromBackup(const char *partitionLabel, const char *backupFi
         if (!launcherPatchReducedLittlefsSuperblocks(part->address, part->size, &patchError)) {
             launcherConsolePrintf("Restore patch failed label=%s: %s\n", partitionLabel, patchError.c_str());
         }
-        displayMsg("Backup > Partition, data can be lost");
+        displayMsg(UI_TEXT("Backup > Partition, data can be lost", "Копия больше раздела. Возможна потеря данных"));
     } else {
-        displayMsg("Data restored");
+        displayMsg(UI_TEXT("Data restored", "Данные восстановлены"));
     }
     RAM_LOG("restorePartition-end");
     return true;
@@ -527,7 +528,7 @@ bool restorePartitionFromBackupDirect(
     HeapBuffer buf = makeInternalBuffer(kBackupBufferSize);
     if (!buf) {
         inFile.close();
-        displayError("Restore failed: no RAM");
+        displayError(UI_TEXT("Restore failed: no RAM", "Мало памяти для восстановления"));
         return false;
     }
     size_t written = 0;
@@ -569,9 +570,9 @@ bool restorePartitionFromBackupDirect(
         if (!launcherPatchReducedLittlefsSuperblocks(flashOffset, flashSize, &patchError)) {
             launcherConsolePrintf("Restore patch failed label=%s: %s\n", partitionLabel, patchError.c_str());
         }
-        displayMsg("Backup > Partition, data can be lost");
+        displayMsg(UI_TEXT("Backup > Partition, data can be lost", "Копия больше раздела. Возможна потеря данных"));
     } else {
-        displayMsg("Data restored");
+        displayMsg(UI_TEXT("Data restored", "Данные восстановлены"));
     }
     RAM_LOG("restorePartitionDirect-end");
     return true;

@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "onlineLauncher.h"
 #include "app_registry.h"
 #include "backup_manager.h"
@@ -85,7 +86,7 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
             connectState = launcherWifiConnectStatus(ssid.c_str(), pwd.c_str(), 500);
             if (connectState == LauncherWifiConnectState::Connected) break;
             if (connectState == LauncherWifiConnectState::WrongPassword) {
-                displayError("Wrong Password");
+                displayError(UI_TEXT("Wrong Password", "Неверный пароль"));
                 wrongPass = true;
                 goto Retry;
             }
@@ -96,8 +97,8 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
                 // treat that as success instead of showing a spurious Retry menu.
                 if (launcherWifiIsConnected()) break;
                 options = {
-                    {"Retry",     [&]() { yield(); }            },
-                    {"Main Menu", [&]() { returnToMenu = true; }},
+                    {UI_TEXT("Retry", "Повторить"),     [&]() { yield(); }            },
+                    {UI_TEXT("Main Menu", "Главное меню"), [&]() { returnToMenu = true; }},
                 };
                 loopOptions(options);
                 if (!returnToMenu) goto Retry;
@@ -113,7 +114,7 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
 #endif
         RAM_LOG("before-wifi-start-ap");
         if (!launcherWifiStartAp("Launcher", "", 6, 4)) {
-            displayError("AP start failed");
+            displayError(UI_TEXT("AP start failed", "Ошибка точки доступа"));
             return false;
         }
         vTaskDelay(250 / portTICK_PERIOD_MS);
@@ -125,7 +126,7 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
 }
 bool connectWifi() {
     RAM_LOG("connectWifi-start");
-    displayRedStripe("Scanning...");
+    displayRedStripe(UI_TEXT("Scanning...", "Поиск сетей..."));
 #if CONFIG_ESP_HOSTED_ENABLED
     launcherWifiStop();
 #endif
@@ -133,7 +134,7 @@ bool connectWifi() {
     int nets = launcherWifiScan(networks);
     // Serial.printf("connectWifi: scan returned %d networks\n", nets);
     if (nets < 0) {
-        displayError("WiFi scan failed");
+        displayError(UI_TEXT("WiFi scan failed", "Ошибка поиска Wi-Fi"));
         return false;
     }
     for (int i = 0; i < nets; i++) {
@@ -153,11 +154,11 @@ bool connectWifi() {
         int authMode = static_cast<int>(networks[i].authmode);
         options.push_back({networkSsid, [=]() { wifiConnect(networkSsid, authMode); }});
     }
-    options.push_back({"Hidden SSID", [=]() {
+    options.push_back({UI_TEXT("Hidden SSID", "Скрытая сеть"), [=]() {
                            String __ssid = keyboard("", 32, "Your SSID");
                            if (__ssid != String(KEY_ESCAPE)) wifiConnect(__ssid.c_str(), 8);
                        }});
-    options.push_back({"Main Menu", [=]() { returnToMenu = true; }});
+    options.push_back({UI_TEXT("Main Menu", "Главное меню"), [=]() { returnToMenu = true; }});
     loopOptions(options);
     return launcherWifiIsConnected();
 }
@@ -181,7 +182,7 @@ void ota_function() {
 #ifndef DISABLE_OTA
 #if !defined(M5STACK_COREP4X)
     if (!hostedWifiAvailable) {
-        displayError("ESP-Hosted unavailable: no WiFi", true);
+        displayError(UI_TEXT("ESP-Hosted unavailable: no WiFi", "ESP-Hosted недоступен, нет WiFi"), true);
         return;
     }
 #endif
@@ -200,13 +201,13 @@ void ota_function() {
         bool hasDownloads = sdcardMounted && SDM.exists(dwnJsonPath);
         if (favorite.size() > 0 || hasDownloads) {
             options.clear();
-            options.push_back({"OTA List", [&]() {
+            options.push_back({UI_TEXT("OTA List", "Список OTA"), [&]() {
                                    fav = false;
                                    upd = false;
                                }});
-            if (favorite.size() > 0) options.push_back({"Favorite List", [&]() { fav = true; }});
-            if (hasDownloads) options.push_back({"Check for Updates", [&]() { upd = true; }});
-            options.push_back({"Main Menu", [=]() { returnToMenu = true; }});
+            if (favorite.size() > 0) options.push_back({UI_TEXT("Favorite List", "Избранное"), [&]() { fav = true; }});
+            if (hasDownloads) options.push_back({UI_TEXT("Check for Updates", "Проверить обновления"), [&]() { upd = true; }});
+            options.push_back({UI_TEXT("Main Menu", "Главное меню"), [=]() { returnToMenu = true; }});
             loopOptions(options);
         }
         if (returnToMenu) return;
@@ -217,20 +218,20 @@ void ota_function() {
             auto NavMenu = [&](int fw) {
                 options.clear();
                 if (favorite[fw]["fid"].as<String>().length() > 0) {
-                    options.push_back({"View firmware", [=]() {
+                    options.push_back({UI_TEXT("View firmware", "Просмотр прошивки"), [=]() {
                                            loopVersions(favorite[fw]["fid"].as<String>());
                                        }});
                 } else {
-                    options.push_back({"Install", [=]() {
+                    options.push_back({UI_TEXT("Install", "Прошить"), [=]() {
                                            installExtFirmware(favorite[fw]["link"].as<String>());
                                        }});
                 }
-                options.push_back({"Remove Favorite", [=]() {
+                options.push_back({UI_TEXT("Remove Favorite", "Убрать из избранного"), [=]() {
                                        favorite.remove(fw);
                                        saveConfigs();
                                    }});
-                options.push_back({"Back to List", [=]() { /* Do nothing, just return */ }});
-                options.push_back({"Main Menu", [=]() { returnToMenu = true; }});
+                options.push_back({UI_TEXT("Back to List", "К списку"), [=]() { /* Do nothing, just return */ }});
+                options.push_back({UI_TEXT("Main Menu", "Главное меню"), [=]() { returnToMenu = true; }});
                 loopOptions(options);
             };
         RELOAD:
@@ -240,7 +241,7 @@ void ota_function() {
                 options.push_back({item["name"].as<String>(), [=]() { NavMenu(count); }});
                 count++;
             }
-            options.push_back({"Main Menu", [=]() { returnToMenu = true; }, ALCOLOR});
+            options.push_back({UI_TEXT("Main Menu", "Главное меню"), [=]() { returnToMenu = true; }, ALCOLOR});
             idx = loopOptions(options, false, FGCOLOR, BGCOLOR, false, idx);
             if (!returnToMenu && idx != -1) goto RELOAD;
         } else {
@@ -545,7 +546,7 @@ bool installFirmwareDynamic(
     String error;
     LauncherPartitionTable table;
     if (!launcherPartitionReadCurrent(table, &error)) {
-        displayError(error.length() ? error : "Partition read failed");
+        displayError(error.length() ? error : UI_TEXT("Partition read failed", "Ошибка чтения раздела"));
         return false;
     }
 
@@ -554,21 +555,21 @@ bool installFirmwareDynamic(
     if (updateSize == 0) {
         size_t remoteSize = 0;
         if (!getRemoteFileSize(fileAddr, remoteSize, hwid.c_str())) {
-            displayError("Size failed");
+            displayError(UI_TEXT("Size failed", "Ошибка размера"));
             return false;
         }
         if (nb) {
             updateSize = remoteSize;
         } else {
             if (appOffset >= remoteSize) {
-                displayError("Bad app offset");
+                displayError(UI_TEXT("Bad app offset", "Неверное смещение"));
                 return false;
             }
             updateSize = remoteSize - appOffset;
         }
     }
     if (updateSize == 0) {
-        displayError("Invalid app size");
+        displayError(UI_TEXT("Invalid app size", "Неверный размер"));
         return false;
     }
     if (appPartitionSize == 0 || appPartitionSize < updateSize) appPartitionSize = updateSize;
@@ -588,7 +589,7 @@ bool installFirmwareDynamic(
                               : !launcherSelectUpdateLayout(
                                     table, appPartitionSize, updateLabel, dataPartitions, appEntry, error
                                 )) {
-        displayError(error.length() ? error : "No install space");
+        displayError(error.length() ? error : UI_TEXT("No install space", "Не хватает места"));
         return false;
     }
 
@@ -596,7 +597,7 @@ bool installFirmwareDynamic(
     bool success = false;
     prog_handler = 0;
     if (!updateLabel.isEmpty() && !launcherApplyUpdateLayoutMoves(table, appEntry, error)) {
-        displayError(error.length() ? error : "Move failed");
+        displayError(error.length() ? error : UI_TEXT("Move failed", "Ошибка переноса"));
         goto DONE;
     }
     progressHandler(0, updateSize);
@@ -613,7 +614,7 @@ bool installFirmwareDynamic(
     for (const auto &dp : dataPartitions) {
         if (!dp.hasEntry || dp.copySize == 0) continue;
         const char *typeStr = dp.subtype == 0x81 ? "FAT" : dp.subtype == 0x83 ? "LittleFS" : "SPIFFS";
-        displayRedStripe(String("Installing ") + typeStr);
+        displayRedStripe(String(UI_TEXT("Installing ", "Установка ")) + typeStr);
         prog_handler = 1;
         const uint32_t copySize = dp.copySize > dp.entry.size ? dp.entry.size : dp.copySize;
         progressHandler(0, copySize);
@@ -629,15 +630,15 @@ bool installFirmwareDynamic(
         }
     }
 
-    displayRedStripe("Writing table");
+    displayRedStripe(UI_TEXT("Writing table", "Запись таблицы"));
     if (!launcherPartitionWriteGeneratedTable(table, &error)) {
-        displayError(error.length() ? error : "Table failed");
+        displayError(error.length() ? error : UI_TEXT("Table failed", "Ошибка таблицы"));
         goto DONE;
     }
 
-    displayRedStripe("Setting boot");
+    displayRedStripe(UI_TEXT("Setting boot", "Настройка запуска"));
     if (!launcherPartitionSetOtaBoot(table, appEntry.subtype, &error)) {
-        displayError(error.length() ? error : "Boot failed");
+        displayError(error.length() ? error : UI_TEXT("Boot failed", "Сбой запуска"));
         goto DONE;
     }
 
@@ -670,7 +671,7 @@ bool installFirmwareDynamic(
 DONE:
     resumeInputHandlerTask();
     if (success) {
-        displayRedStripe("Restarting");
+        displayRedStripe(UI_TEXT("Restarting", "Перезагрузка"));
         launcherDelayMs(500);
 
         return releaseHeapObjectsAndReboot();
@@ -685,7 +686,7 @@ bool getInfo(
     const String &serverUrl, JsonDocument &_doc, JsonDocument *filter = nullptr, int *outStatus = nullptr
 ) {
     if (!launcherNetworkReady()) {
-        displayError("Network offline");
+        displayError(UI_TEXT("Network offline", "Нет сети"));
         return false;
     }
 
@@ -751,7 +752,7 @@ bool getInfo(
         // The connection may have dropped mid-flow; abort early instead of burning
         // the remaining attempts (each can block up to the HTTP timeout).
         if (!launcherNetworkReady()) {
-            displayError("Network disconnected");
+            displayError(UI_TEXT("Network disconnected", "Соединение потеряно"));
             resumeInputHandlerTask();
             return false;
         }
@@ -760,7 +761,7 @@ bool getInfo(
         vTaskDelay(pdTICKS_TO_MS(500));
     }
 
-    displayError("Server unreachable");
+    displayError(UI_TEXT("Server unreachable", "Сервер недоступен"));
     resumeInputHandlerTask();
     return false;
 }
@@ -817,16 +818,16 @@ bool GetJsonFromLauncherHub(uint8_t page, const String &order, bool star, const 
     // ({"error":"Category not found."}): nothing was ever published for this
     // device, so there is nothing to retry and nothing to list.
     if (status == 404) {
-        displayError("No firmware available on the list", true);
+        displayError(UI_TEXT("No firmware available on the list", "Список прошивок пуст"), true);
         return false;
     }
-    displayError("Firmware list fetch Failed");
+    displayError(UI_TEXT("Firmware list fetch Failed", "Ошибка загрузки списка"));
     return false;
 }
 JsonDocument getVersionInfo(const String &fid) {
     JsonDocument versions(launcherJsonAllocator());
     String serverUrl = "https://api.launcherhub.net/firmwares?fid=" + fid;
-    if (!getInfo(serverUrl, versions)) displayError("Version fetch Failed");
+    if (!getInfo(serverUrl, versions)) displayError(UI_TEXT("Version fetch Failed", "Ошибка загрузки версии"));
     return versions;
 }
 
@@ -857,7 +858,7 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
     String serverUrl =
         "https://api.launcherhub.net/firmwares?fid=" + fid + "&version=" + encodeQueryValue(version);
     if (!getInfo(serverUrl, detail)) {
-        displayError("Install info failed");
+        displayError(UI_TEXT("Install info failed", "Нет данных установки"));
         return;
     }
 
@@ -868,7 +869,7 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
     JsonObject sources = install["sources"].as<JsonObject>();
     String file = versionObj["file"].as<String>();
     if (file.isEmpty() || app.isNull()) {
-        displayError("Bad install info");
+        displayError(UI_TEXT("Bad install info", "Ошибка данных установки"));
         return;
     }
 
@@ -927,7 +928,7 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
     }
 
     if (appCopySize == 0 || appPartitionSize == 0) {
-        displayError("Invalid app size");
+        displayError(UI_TEXT("Invalid app size", "Неверный размер"));
         return;
     }
 
@@ -953,9 +954,9 @@ void installFirmwareFromManifest(const String &fid, const String &version, Strin
         if (!label.isEmpty()) {
             int choice = -1;
             std::vector<Option> opts = {
-                {"New Install",                                             [&]() { choice = 0; }},
-                {"Update " + launcherAppDisplayNameForLabel(label.c_str()), [&]() { choice = 1; }},
-                {"Cancel",                                                  [&]() { choice = 2; }},
+                {UI_TEXT("New Install", "Новая установка"),                                             [&]() { choice = 0; }},
+                {UI_TEXT("Update ", "Обновить ") + launcherAppDisplayNameForLabel(label.c_str()), [&]() { choice = 1; }},
+                {UI_TEXT("Cancel", "Отмена"),                                                  [&]() { choice = 2; }},
             };
             loopOptions(opts);
             if (choice < 0 || choice == 2) return;
@@ -1022,7 +1023,7 @@ bool checkForUpdates() {
 
     File f = SDM.open(path, FILE_READ);
     if (!f) {
-        displayError("No downloads found");
+        displayError(UI_TEXT("No downloads found", "Загрузок нет"));
         return false;
     }
     String body;
@@ -1030,11 +1031,11 @@ bool checkForUpdates() {
     f.close();
 
     if (body.isEmpty() || body == "[]" || body == "[{}]") {
-        displayError("No downloads found");
+        displayError(UI_TEXT("No downloads found", "Загрузок нет"));
         return false;
     }
 
-    displayRedStripe("Checking updates...");
+    displayRedStripe(UI_TEXT("Checking updates...", "Проверка обновлений..."));
     pauseInputHandlerTask();
     String serverUrl = String("https://api.launcherhub.net/updateList");
     String response;
@@ -1043,7 +1044,7 @@ bool checkForUpdates() {
     resumeInputHandlerTask();
 
     if (!ok || response.isEmpty()) {
-        displayError("Update check failed");
+        displayError(UI_TEXT("Update check failed", "Ошибка проверки обновлений"));
         return false;
     }
 
@@ -1054,14 +1055,14 @@ bool checkForUpdates() {
     DeserializationError err = deserializeJson(doc, response, DeserializationOption::Filter(filter));
     RAM_LOG("updateList-after-parse");
     if (err) {
-        displayError("Bad server response");
+        displayError(UI_TEXT("Bad server response", "Ошибка ответа сервера"));
         return false;
     }
 
     total_firmware = doc["total"] | 0;
 
     if (total_firmware == 0) {
-        displayError("No updates found");
+        displayError(UI_TEXT("No updates found", "Обновлений нет"));
         return false;
     }
 
@@ -1178,7 +1179,7 @@ static bool reportDownloadOutcome(
 ) {
     if (!ok) {
         SDM.remove(filePath);
-        displayRedStripe("Download FAILED");
+        displayRedStripe(UI_TEXT("Download FAILED", "Сбой загрузки"));
         waitOrDelay(autoAdvance, 1500);
         return false;
     }
@@ -1186,7 +1187,7 @@ static bool reportDownloadOutcome(
     progressHandler(100, 100);
     launcherConsolePrintln(successLog);
     saveDownloadedFirmware(folder, fid, version);
-    displayRedStripe(" Downloaded ");
+    displayRedStripe(UI_TEXT(" Downloaded ", "Загружено"));
     waitOrDelay(autoAdvance, 1000);
     return true;
 }
@@ -1205,7 +1206,7 @@ static bool padMergedFile(File &file, size_t &pos, size_t target) {
     const bool report = total > padProgressThreshold;
     if (report) {
         progressHandler(0, total); // repaints the frame, so label it afterwards
-        displayRedStripe("Padding..");
+        displayRedStripe(UI_TEXT("Padding..", "Выравнивание"));
         vTaskDelay(pdMS_TO_TICKS(50));
     }
 
@@ -1356,7 +1357,7 @@ static bool __attribute__((noinline)) downloadSplitFirmware(
 
     File file = SDM.open(filePath, FILE_WRITE);
     if (!file) {
-        displayError("Fail creating file.");
+        displayError(UI_TEXT("Fail creating file.", "Ошибка создания файла"));
         return false;
     }
 
@@ -1368,7 +1369,7 @@ static bool __attribute__((noinline)) downloadSplitFirmware(
         // it streams by so we can locate the data partition afterwards.
         uint8_t ptable[LAUNCHER_PARTITION_TABLE_SIZE];
         memset(ptable, 0xFF, sizeof(ptable));
-        displayRedStripe("Firmware..");
+        displayRedStripe(UI_TEXT("Firmware..", "Прошивка..."));
         ok = mergeSourceIntoFile(
             file, pos, 0x0, fid, fwUrl, true, hasData ? ptable : nullptr, partOffset, sizeof(ptable)
         );
@@ -1380,22 +1381,22 @@ static bool __attribute__((noinline)) downloadSplitFirmware(
                 );
                 ok = false;
             } else {
-                displayRedStripe("Data..");
+                displayRedStripe(UI_TEXT("Data..", "Данные..."));
                 ok = mergeSourceIntoFile(file, pos, dataOffset, fid, dataUrl, false);
             }
         }
     } else {
         // Split image: place each component at its own flash offset.
         if (ok && !blUrl.isEmpty()) {
-            displayRedStripe("Bootloader..");
+            displayRedStripe(UI_TEXT("Bootloader..", "Загрузчик..."));
             ok = mergeSourceIntoFile(file, pos, blOffset, fid, blUrl, false);
         }
         if (ok && !partUrl.isEmpty()) {
-            displayRedStripe("Partitions..");
+            displayRedStripe(UI_TEXT("Partitions..", "Разделы..."));
             ok = mergeSourceIntoFile(file, pos, partOffset, fid, partUrl, false);
         }
         if (ok) {
-            displayRedStripe("Firmware..");
+            displayRedStripe(UI_TEXT("Firmware..", "Прошивка..."));
             ok = mergeSourceIntoFile(file, pos, appOffset, fid, fwUrl, true);
         }
         if (ok && hasData) {
@@ -1403,7 +1404,7 @@ static bool __attribute__((noinline)) downloadSplitFirmware(
                 launcherConsolePrintln("Merge: split firmware missing data flash offset");
                 ok = false;
             } else {
-                displayRedStripe("Data..");
+                displayRedStripe(UI_TEXT("Data..", "Данные..."));
                 ok = mergeSourceIntoFile(file, pos, dataOffset, fid, dataUrl, false);
             }
         }
@@ -1420,14 +1421,14 @@ void downloadFirmware(
     const String &fid, String file_url, String fileName, String folder, const String &version,
     bool autoAdvance
 ) {
-    displayRedStripe("Preparing..");
+    displayRedStripe(UI_TEXT("Preparing..", "Подготовка..."));
     RAM_LOG("downloadFirmware-start");
     String fileAddr = buildSourceUrl(fid, file_url, true);
     int tries = 0;
     fileName = replaceChars(fileName);
     prog_handler = 2;
     if (!setupSdCard()) {
-        displayError("SDCard Not Found");
+        displayError(UI_TEXT("SDCard Not Found", "Нет SD-карты"));
         return;
     }
     if (!folder.endsWith("/")) folder = folder + "/";
@@ -1472,7 +1473,7 @@ retry:
     file = SDM.open(filePath, FILE_WRITE);
     if (!file) {
         launcherConsolePrintf("Download: Couldn't create file %s", filePath.c_str());
-        displayError("Fail creating file.");
+        displayError(UI_TEXT("Fail creating file.", "Ошибка создания файла"));
         return;
     }
     LauncherHttpResponse response;
@@ -1526,15 +1527,15 @@ bool installExtFirmware(const String &url) {
     uint8_t bytes[32];
     uint8_t buff[bufSize]; // on-demand range/parse buffer (was a resident global, see docs/milestone_2.md)
     if (!url.startsWith("http")) {
-        displayError("Invalid link");
+        displayError(UI_TEXT("Invalid link", "Неверная ссылка"));
         return false;
     }
-    displayRedStripe("Getting file info");
+    displayRedStripe(UI_TEXT("Getting file info", "Сведения о файле"));
     LauncherHttpResponse response;
     RangeBufferContext range = {buff, bufSize, 0};
     if (!launcherHttpGetRange(url.c_str(), 32768, 416, rangeBufferCb, &range, &response) ||
         response.status != 206) {
-        displayError("File not found");
+        displayError(UI_TEXT("File not found", "Файл не найден"));
         return false;
     }
     if (!parseContentRangeTotal(response.content_range, file_size)) return false;
@@ -1616,8 +1617,8 @@ void installFirmware(
             } else if (spiffsIt->copySize > 0) {
                 bool copySpiffs = true;
                 options = {
-                    {"SPIFFS No",  [&]() { copySpiffs = false; }},
-                    {"SPIFFS Yes", [&]() { copySpiffs = true; } },
+                    {UI_TEXT("SPIFFS No", "Без SPIFFS"),  [&]() { copySpiffs = false; }},
+                    {UI_TEXT("SPIFFS Yes", "С SPIFFS"), [&]() { copySpiffs = true; } },
                 };
                 loopOptions(options);
                 if (!copySpiffs) spiffsIt->copySize = 0;
@@ -1626,7 +1627,7 @@ void installFirmware(
     }
 
     tft->fillRect(7, 40, tftWidth - 14, 88, BGCOLOR); // Erase the information below the firmware name
-    displayRedStripe("Connecting FW");
+    displayRedStripe(UI_TEXT("Connecting FW", "Подключение"));
 
     if (!installFirmwareDynamic(
             fileAddr, file, app_size, app_size, app_offset, nb, dataPartitions, installedName
@@ -1643,12 +1644,12 @@ bool installFAT_OTA(String file, uint32_t offset, uint32_t size, const char *lab
     prog_handler = 1; // review
 
     tft->fillRect(7, 40, tftWidth - 14, 88, BGCOLOR); // Erase the information below the firmware name
-    displayRedStripe("Connecting FAT");
+    displayRedStripe(UI_TEXT("Connecting FAT", "Подключение FAT"));
 
     const esp_partition_t *partition =
         esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label);
     if (!partition) {
-        displayError("Partition not found");
+        displayError(UI_TEXT("Partition not found", "Раздел не найден"));
         return false;
     }
 
@@ -1656,7 +1657,7 @@ bool installFAT_OTA(String file, uint32_t offset, uint32_t size, const char *lab
         partition->address, partition->size, offset, size, 0, false, false, nullptr, 0
     };
     rawHttpUpdatePrepare(fatUpdate);
-    displayRedStripe("Installing FAT");
+    displayRedStripe(UI_TEXT("Installing FAT", "Установка FAT"));
     pauseInputHandlerTask();
     launcherHttpGetStream(file.c_str(), launcherRawUpdateHttpCb, &fatUpdate);
     bool ok = rawHttpUpdateFinish(fatUpdate);

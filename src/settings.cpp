@@ -1,4 +1,4 @@
-
+#include "ui_language.h"
 #include "settings.h"
 #include "display.h"
 #include "esp_mac.h"
@@ -127,8 +127,8 @@ bool backupConfigFileIfPresent() {
 void factoryReset() {
     bool confirmed = false;
     options = {
-        {"Reset Configs/Wifi", [&]() { confirmed = true; } },
-        {"Cancel",             [&]() { confirmed = false; }},
+        {UI_TEXT("Reset Configs/Wifi", "Сброс настроек и Wi-Fi"), [&]() { confirmed = true; } },
+        {UI_TEXT("Cancel", "Отмена"),             [&]() { confirmed = false; }},
     };
     loopOptions(options);
     if (!confirmed) return;
@@ -181,6 +181,9 @@ int applySettingsFromRoot(JsonObject setting) {
         log_i("applySettingsFromRoot: missing onlyBins");
     }
 
+#ifdef HAS_RUSSIAN_UI
+    russianUi = setting["ruUi"] | false;
+#endif
     if (setting["bootToApp"].is<bool>()) bootToApp = setting["bootToApp"].as<bool>();
     else {
         count++;
@@ -357,6 +360,9 @@ void populateSettingsFromGlobals(JsonObject setting) {
 
     setting["onlyBins"] = onlyBins;
     setting["bootToApp"] = bootToApp;
+#ifdef HAS_RUSSIAN_UI
+    setting["ruUi"] = russianUi;
+#endif
     setting["bootTimer"] = bootTimer;
     setting["DDLB"] = DDLB;
     setting["LauncherKeyLvl"] = LauncherKeyLvl;
@@ -646,80 +652,90 @@ static void manageKeyBindings() {
 }
 #endif
 
+#ifdef HAS_RUSSIAN_UI
+bool russianUi = false;
+#endif
+
 void settings_menu() {
     int idx = 0;
     returnToMenu = false;
     while (idx >= 0 && !returnToMenu) {
         options = {
+#ifdef HAS_RUSSIAN_UI
+            {UI_TEXT("Language: English", "Язык: Русский"), []() {
+                 russianUi = !russianUi;
+                 saveConfigs();
+             }},
+#endif
 #ifndef E_PAPER_DISPLAY
-            {"Charge Mode",
+            {UI_TEXT("Charge Mode", "Режим зарядки"),
                                    [=]() {
                  chargeMode();
                  returnToMenu = true;
              }                                                                                           },
 #endif
 #if !defined(E_PAPER_DISPLAY)
-            {"UI Color",
+            {UI_TEXT("UI Color", "Цвет интерфейса"),
                                    [=]() {
                  setUiColor();
                  saveConfigs();
              }                                                                                           },
 #endif
 #if !defined(LYLYGO_TDECK_PRO)
-            {"Orientation",
+            {UI_TEXT("Orientation", "Поворот экрана"),
                                    [=]() {
                  gsetRotation(true);
                  saveConfigs();
              }                                                                                           },
 #endif
-            {"[" + String(bright) + "] Brightness",
+            {"[" + String(bright) + UI_TEXT("] Brightness", "] Яркость"),
                                    [=]() {
                  setBrightnessMenu();
                  saveConfigs();
              }                                                                                           },
-            {"[" + String(dimmerSet) + "] Dim time",
+            {"[" + String(dimmerSet) + UI_TEXT("] Dim time", "] Таймер подсветки"),
                                    [=]() {
                  setdimmerSet();
                  saveConfigs();
              }                                                                                           },
-            {ShrinkToFit ? "[x] Shrink to fit" : "[ ] Shrink to fit", [=]() {
+            {ShrinkToFit ? UI_TEXT("[x] Shrink to fit", "[x] Уменьшать шрифт") : UI_TEXT("[ ] Shrink to fit", "[ ] Уменьшать шрифт"), [=]() {
                  ShrinkToFit = !ShrinkToFit;
                  saveConfigs();
              }},
         };
         if (sdcardMounted) {
-            options.push_back({onlyBins ? "[ ] See All Files" : "[x] See All Files", [=]() {
+            options.push_back({onlyBins ? UI_TEXT("[ ] See All Files", "[ ] Все файлы") : UI_TEXT("[x] See All Files", "[x] Все файлы"), [=]() {
                                    onlyBins = !onlyBins;
                                    saveConfigs();
                                }});
-            options.push_back({noDotFiles ? "[ ] Show Dotfiles" : "[x] Show Dotfiles", [=]() {
+            options.push_back({noDotFiles ? UI_TEXT("[ ] Show Dotfiles", "[ ] Скрытые файлы") : UI_TEXT("[x] Show Dotfiles", "[x] Скрытые файлы"), [=]() {
                                    noDotFiles = !noDotFiles;
                                    saveConfigs();
                                }});
-            options.push_back({autoBackup ? "[x] Auto Backup" : "[ ] Auto Backup", [=]() {
+            options.push_back({autoBackup ? UI_TEXT("[x] Auto Backup", "[x] Автокопия") : UI_TEXT("[ ] Auto Backup", "[ ] Автокопия"), [=]() {
                                    autoBackup = !autoBackup;
                                    saveConfigs();
                                }});
         }
-        options.push_back({askSpiffs ? "[x] Ask to copy SPIFFS" : "[ ] Ask to copy SPIFFS", [=]() {
+        options.push_back({askSpiffs ? UI_TEXT("[x] Ask to copy SPIFFS", "[x] Запрос SPIFFS") : UI_TEXT("[ ] Ask to copy SPIFFS", "[ ] Запрос SPIFFS"), [=]() {
                                askSpiffs = !askSpiffs;
                                saveConfigs();
                            }});
-        options.push_back({autoConnect ? "[x] Auto connect to Wifi" : "[ ] Auto connect to Wifi", [=]() {
+        options.push_back({autoConnect ? UI_TEXT("[x] Auto connect to Wifi", "[x] Автоподключение WiFi") : UI_TEXT("[ ] Auto connect to Wifi", "[ ] Автоподключение WiFi"), [=]() {
                                autoConnect = !autoConnect;
                                saveConfigs();
                            }});
-        options.push_back({bootToApp ? "[ ] Boot to Launcher" : "[x] Boot to Launcher", [=]() {
+        options.push_back({bootToApp ? UI_TEXT("[ ] Boot to Launcher", "[ ] Старт в лаунчере") : UI_TEXT("[x] Boot to Launcher", "[x] Старт в лаунчере"), [=]() {
                                bootToApp = !bootToApp;
                                saveConfigs();
                            }});
-        options.push_back({"[" + String(bootTimer + 1) + "] Boot Timer (s)", [=]() {
+        options.push_back({"[" + String(bootTimer + 1) + UI_TEXT("] Boot Timer (s)", "] Таймер запуска (с)"), [=]() {
                                setBootTimer();
                                saveConfigs();
                            }});
         // DDLB: Disable DeepSleep to Launcher Boot. This is a toggle for the user to choose whether to boot
         // into the launcher or not when waking from deep sleep.
-        options.push_back({DDLB ? "[ ] DeepSleep starts Launcher" : "[x] DeepSleep starts Launcher", [=]() {
+        options.push_back({DDLB ? UI_TEXT("[ ] DeepSleep starts Launcher", "[ ] Лаунчер после сна") : UI_TEXT("[x] DeepSleep starts Launcher", "[x] Лаунчер после сна"), [=]() {
                                DDLB = !DDLB;
                                saveConfigs();
                            }});
@@ -735,52 +751,52 @@ void settings_menu() {
                 }
             }
         }
-        options.push_back({"[" + launcherOnKeyLabel + "] GPIO on boot starts Launcher", [=]() {
+        options.push_back({"[" + launcherOnKeyLabel + UI_TEXT("] GPIO on boot starts Launcher", "] Запуск по GPIO"), [=]() {
                                selectLauncherOnKeyGpio();
                            }});
         if (LauncherOnKey >= 0) {
-            options.push_back({LauncherKeyLvl ? "[1] GPIO Level" : "[0] GPIO Level", [=]() {
+            options.push_back({LauncherKeyLvl ? UI_TEXT("[1] GPIO Level", "[1] Уровень GPIO") : UI_TEXT("[0] GPIO Level", "[0] Уровень GPIO"), [=]() {
                                    LauncherKeyLvl = !LauncherKeyLvl;
                                    saveConfigs();
                                }});
         }
 #endif
 #if defined(HAS_KEYBOARD)
-        options.push_back({"Manage shortcuts", [=]() { manageKeyBindings(); }});
+        options.push_back({UI_TEXT("Manage shortcuts", "Горячие клавиши"), [=]() { manageKeyBindings(); }});
 #endif
 
-        if (dev_mode) options.push_back({"Boot Animation", [=]() { initDisplayLoop(); }});
+        if (dev_mode) options.push_back({UI_TEXT("Boot Animation", "Заставка"), [=]() { initDisplayLoop(); }});
         if (dev_mode)
-            options.push_back({"Deactivate Dev", [=]() {
+            options.push_back({UI_TEXT("Deactivate Dev", "Выключить режим разработчика"), [=]() {
                                    dev_mode = false;
                                    saveConfigs();
                                }});
 #if defined(HAS_RESISTIVE_TOUCH)
-        options.push_back({"Calibrate Touch", calibrateTouch});
+        options.push_back({UI_TEXT("Calibrate Touch", "Калибровка сенсора"), calibrateTouch});
 #endif
 #if defined(USE_CARDKB2) && defined(CARDKB2_SDA) && defined(CARDKB2_SCL)
-        options.push_back({"Start CardKb", [=]() { cardkb2_setup(CARDKB2_SDA, CARDKB2_SCL); }});
+        options.push_back({UI_TEXT("Start CardKb", "Запустить CardKb"), [=]() { cardkb2_setup(CARDKB2_SDA, CARDKB2_SCL); }});
 #endif
         // Only worth offering when the co-processor was latched off: clearing the
         // guard re-arms the bring-up, which only runs at boot, so reboot with it.
         if (!hostedWifiAvailable) {
 #if defined(M5STACK_COREP4X)
-            options.push_back({"Reset C6 guard", []() {
+            options.push_back({UI_TEXT("Reset C6 guard", "Сброс защиты C6"), []() {
                                    launcherWifiHostedResetGuard();
-                                   displayMsg("C6 retry enabled");
+                                   displayMsg(UI_TEXT("C6 retry enabled", "Повтор C6 разрешён"));
                                }});
 #else
-            options.push_back({"Retry WiFi Module", [=]() {
+            options.push_back({UI_TEXT("Retry WiFi Module", "Перезапуск Wi-Fi"), [=]() {
                                    launcherWifiHostedResetGuard();
                                    releaseHeapObjectsAndReboot();
                                }});
 #endif
         }
-        options.push_back({"Reset Configs/Wifi", factoryReset});
-        options.push_back({"Restart", [=]() { return (void)releaseHeapObjectsAndReboot(); }});
-        options.push_back({"Turn-off", [=]() { powerOff(); }});
+        options.push_back({UI_TEXT("Reset Configs/Wifi", "Сброс настроек и Wi-Fi"), factoryReset});
+        options.push_back({UI_TEXT("Restart", "Перезагрузка"), [=]() { return (void)releaseHeapObjectsAndReboot(); }});
+        options.push_back({UI_TEXT("Turn-off", "Выключить"), [=]() { powerOff(); }});
 
-        options.push_back({"Main Menu", [=]() { returnToMenu = true; }});
+        options.push_back({UI_TEXT("Main Menu", "Главное меню"), [=]() { returnToMenu = true; }});
         idx = loopOptions(idx, options);
     }
     tft->drawPixel(0, 0, 0);
@@ -852,21 +868,21 @@ int gsetRotation(bool set) {
         const int portraitA = (DRV == 1 ? 0 : 1) + ROT_OFFSET;
         const int portraitB = (DRV == 1 ? 2 : 3) + ROT_OFFSET;
         options = {
-            {"Default (" + String(mountRotation) + ")", [&]() { result = mountRotation; }}
+            {UI_TEXT("Default (", "Обычный (") + String(mountRotation) + ")", [&]() { result = mountRotation; }}
         };
         if (offerPortrait)
             options.push_back(
-                {"Portrait " + String(portraitA), [&]() { result = portraitA; }, _CLR_(rotation, portraitA)}
+                {UI_TEXT("Portrait ", "Книжная ") + String(portraitA), [&]() { result = portraitA; }, _CLR_(rotation, portraitA)}
             );
         options.push_back(
-            {"Landscape " + String(landscapeA), [&]() { result = landscapeA; }, _CLR_(rotation, landscapeA)}
+            {UI_TEXT("Landscape ", "Альбомная ") + String(landscapeA), [&]() { result = landscapeA; }, _CLR_(rotation, landscapeA)}
         );
         if (offerPortrait)
             options.push_back(
-                {"Portrait " + String(portraitB), [&]() { result = portraitB; }, _CLR_(rotation, portraitB)}
+                {UI_TEXT("Portrait ", "Книжная ") + String(portraitB), [&]() { result = portraitB; }, _CLR_(rotation, portraitB)}
             );
         options.push_back(
-            {"Landscape " + String(landscapeB), [&]() { result = landscapeB; }, _CLR_(rotation, landscapeB)}
+            {UI_TEXT("Landscape ", "Альбомная ") + String(landscapeB), [&]() { result = landscapeB; }, _CLR_(rotation, landscapeB)}
         );
         loopOptions(options);
         rotation = result;
@@ -965,10 +981,10 @@ void setBrightnessMenu() {
                 ALCOLOR
             );
             tft->setTextColor(BGCOLOR, ALCOLOR);
-            tft->drawCentreString("Apply", boxX + contentWidth / 2, trackY + sliderH + spacing, 1);
+            drawUiCentered(UI_TEXT("Apply", "Применить"), boxX + contentWidth / 2, trackY + sliderH + spacing, 1);
 #else
             tft->setTextColor(FGCOLOR, BGCOLOR);
-            tft->drawCentreString("Sel to apply", boxX + contentWidth / 2, trackY + sliderH + spacing, 1);
+            drawUiCentered(UI_TEXT("Sel to apply", "SEL для применения"), boxX + contentWidth / 2, trackY + sliderH + spacing, 1);
 #endif
 
             setBrightness(val, false);
@@ -1039,7 +1055,7 @@ void setBrightnessMenu() {
 **********************************************************************/
 void setUiColor() {
     options = {
-        {"Default",
+        {UI_TEXT("Default", "По умолчанию"),
          [&]() {
              FGCOLOR = 0x07E0;
              BGCOLOR = 0x0000;
@@ -1047,7 +1063,7 @@ void setUiColor() {
              odd_color = 0x30c5;
              even_color = 0x32e5;
          }, _CLR_(FGCOLOR, 0x07E0)},
-        {"Red",
+        {UI_TEXT("Red", "Красный"),
          [&]() {
              FGCOLOR = 0xF800;
              BGCOLOR = 0x0000;
@@ -1055,7 +1071,7 @@ void setUiColor() {
              odd_color = 0xFBC0;
              even_color = 0xAAC0;
          }, _CLR_(FGCOLOR, 0xF800)},
-        {"Blue",
+        {UI_TEXT("Blue", "Синий"),
          [&]() {
              FGCOLOR = 0x94BF;
              BGCOLOR = 0x0000;
@@ -1063,7 +1079,7 @@ void setUiColor() {
              odd_color = 0xd69f;
              even_color = 0x079F;
          }, _CLR_(FGCOLOR, 0x94BF)},
-        {"Yellow",
+        {UI_TEXT("Yellow", "Жёлтый"),
          [&]() {
              FGCOLOR = 0xFFE0;
              BGCOLOR = 0x0000;
@@ -1071,7 +1087,7 @@ void setUiColor() {
              odd_color = 0x9480;
              even_color = 0xbae0;
          }, _CLR_(FGCOLOR, 0xFFE0)},
-        {"Purple",
+        {UI_TEXT("Purple", "Фиолетовый"),
          [&]() {
              FGCOLOR = 0xe01f;
              BGCOLOR = 0x0000;
@@ -1079,7 +1095,7 @@ void setUiColor() {
              odd_color = 0xf57f;
              even_color = 0x89d3;
          }, _CLR_(FGCOLOR, 0xe01f)},
-        {"White",
+        {UI_TEXT("White", "Белый"),
          [&]() {
              FGCOLOR = 0xFFFF;
              BGCOLOR = 0x0000;
@@ -1087,7 +1103,7 @@ void setUiColor() {
              odd_color = 0x630C;
              even_color = 0x8410;
          }, _CLR_(FGCOLOR, 0xFFFF)},
-        {"Black",
+        {UI_TEXT("Black", "Чёрный"),
          [&]() {
              FGCOLOR = 0x0000;
              BGCOLOR = 0xFFFF;
@@ -1097,7 +1113,7 @@ void setUiColor() {
          }, _CLR_(FGCOLOR, 0x0000)},
     };
     loopOptions(options);
-    displayRedStripe("Saving...");
+    displayRedStripe(UI_TEXT("Saving...", "Сохранение..."));
 }
 /*********************************************************************
 **  Function: setdimmerSet
@@ -1111,7 +1127,7 @@ void setdimmerSet() {
         {"30s",     [&]() { time = 30; }, _CLR_(dimmerSet, 30)},
         {"45s",     [&]() { time = 45; }, _CLR_(dimmerSet, 45)},
         {"60s",     [&]() { time = 60; }, _CLR_(dimmerSet, 60)},
-        {"Disable", [&]() { time = 0; },  _CLR_(dimmerSet, 0) },
+        {UI_TEXT("Disable", "Отключить"), [&]() { time = 0; },  _CLR_(dimmerSet, 0) },
     };
 
     loopOptions(options);
@@ -1151,7 +1167,7 @@ void chargeMode() {
     drawTouchEsc();
     tft->setTextColor(FGCOLOR, BGCOLOR);
     tft->setTextSize(_fp);
-    tft->drawCentreString("SEL to exit", tftWidth / 2, tftHeight - LH * _fp * 3, 1);
+    drawUiCentered(UI_TEXT("SEL to exit", "SEL для выхода"), tftWidth / 2, tftHeight - LH * _fp * 3, 1);
     TouchFooter();
     tft->display();
     while (!check(SelPress)) {
@@ -1193,6 +1209,9 @@ bool saveIntoNVS() {
     ok &= lnvs::setInt(h, "bright", bright);
     ok &= lnvs::setBool(h, "onlyBins", onlyBins);
     ok &= lnvs::setBool(h, "bootToApp", bootToApp);
+#ifdef HAS_RUSSIAN_UI
+    ok &= lnvs::setBool(h, "ruUi", russianUi);
+#endif
     ok &= nvs_set_u8(h, "bootTimer", bootTimer) == ESP_OK;
     ok &= lnvs::setBool(h, "DDLB", DDLB);
     ok &= lnvs::setInt(h, "LauncherOnKey", LauncherOnKey);
@@ -1281,6 +1300,9 @@ void defaultValues() {
     bright = 100;
     onlyBins = true;
     bootToApp = true;
+#ifdef HAS_RUSSIAN_UI
+    russianUi = false;
+#endif
     bootTimer = 4;
     DDLB = false;
     LauncherOnKey = -1;
@@ -1329,6 +1351,9 @@ bool getFromNVS() {
     lnvs::getInt(h, "bright", bright);
     lnvs::getBool(h, "onlyBins", onlyBins);
     lnvs::getBool(h, "bootToApp", bootToApp);
+#ifdef HAS_RUSSIAN_UI
+    lnvs::getBool(h, "ruUi", russianUi);
+#endif
     nvs_get_u8(h, "bootTimer", &bootTimer);
     lnvs::getBool(h, "DDLB", DDLB);
     lnvs::getInt(h, "LauncherOnKey", LauncherOnKey);
@@ -1660,19 +1685,19 @@ void calibrateTouch() {
         uint16_t y;
     };
 
-    auto drawCenteredLine = [&](const char *text, int16_t y) { tft->drawCentreString(text, _w / 2, y, 1); };
+    auto drawCenteredLine = [&](const char *text, int16_t y) { drawUiCentered(text, _w / 2, y, 1); };
 
     tft->setTextColor(FGCOLOR, BGCOLOR);
     tft->setTextSize(_fp);
     const int16_t lineHeight = LH;
     int16_t y = (_h - lineHeight * 4) / 2;
-    drawCenteredLine("Launcher Touch Calibration", y);
+    drawCenteredLine(UI_TEXT("Launcher Touch Calibration", "Калибровка экрана"), y);
     y += lineHeight;
     drawCenteredLine("---------------------------", y);
     y += lineHeight;
-    drawCenteredLine("Touch the screen corners", y);
+    drawCenteredLine(UI_TEXT("Touch the screen corners", "Нажми на углы экрана"), y);
     y += lineHeight;
-    drawCenteredLine("indicated by the arrows", y);
+    drawCenteredLine(UI_TEXT("indicated by the arrows", "по стрелкам"), y);
     launcherDelayMs(500);
 
     auto drawArrow = [&](uint8_t corner) {

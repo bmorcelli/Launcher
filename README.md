@@ -21,6 +21,13 @@ For the [Heltec WiFi LoRa 32 Expansion Kit V2](boards/heltec-lora32-expansion-v2
 * Choose OTA to install new binaries from online services (M5Burner or GitHub links)
 * After installation, when you turn on the device, the installed program will launch if you don't press anything.
 
+### Optional Russian menus
+
+On rectangular displays, add `-DLAUNCHER_RUSSIAN` to the PlatformIO `build_flags` and rebuild.
+English remains the default. Select **CFG → Language: English** to switch to Russian or
+**Наст → Язык: Русский** to switch back. Launcher saves the choice in its normal settings.
+This option covers on-device menus and messages. It leaves WebUI, keyboard layouts and serial output unchanged.
+
 ## My SD Card doesn't work!
 * Make sure your SD card is SDHC (not SDXC)
 * Use a maximum size of 32GB (I use 8 or 16GB)
