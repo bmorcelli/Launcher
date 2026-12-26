@@ -923,8 +923,10 @@ void setBrightnessMenu() {
 
     bool redraw = true;
     bool first_draw = true;
-#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+#if defined(HAS_TOUCH)
     TouchDragScope drag; // the finger moves the knob; Apply / outside the box are taps
+#endif
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
     uint32_t lastSlide = 0;
 #endif
     while (1) {

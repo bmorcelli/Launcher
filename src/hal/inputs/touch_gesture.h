@@ -15,7 +15,9 @@
 //     and kept asserted while LongPress is set (long press on SD folders)
 // A contact that wakes the screen is swallowed whole.
 void hal_touch_gesture(bool down, int16_t x, int16_t y);
+#endif
 
+#if defined(HAS_TOUCH)
 // Sliders want the finger itself, not swipe steps: while set, every poll with
 // the finger down publishes its current point to touchPoint, and lifting it
 // raises nothing. Hold it for the slider's lifetime with TouchDragScope.
