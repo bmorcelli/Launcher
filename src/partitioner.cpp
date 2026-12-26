@@ -201,8 +201,10 @@ bool rangeSlider(
 
     int moveStart = -1;
     bool moveSelected = false;
-#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
+#if defined(HAS_TOUCH)
     TouchDragScope drag; // the finger drags the nearest handle
+#endif
+#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
     uint32_t lastSlide = 0;
 #endif
 
