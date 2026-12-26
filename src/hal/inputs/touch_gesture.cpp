@@ -1,11 +1,13 @@
 #include "touch_gesture.h"
 
+#if defined(HAS_TOUCH)
+volatile bool touchDragMode = false;
+#endif
+
 #if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
 #include "idf/launcher_platform.h"
 #include "powerSave.h"
 #include <globals.h>
-
-volatile bool touchDragMode = false;
 
 void hal_touch_gesture(bool down, int16_t x, int16_t y) {
     static bool active = false;  // finger down on a gesture we own
