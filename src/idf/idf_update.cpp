@@ -469,6 +469,37 @@ bool launcherUpdateCopyPartition(
     return true;
 }
 
+uint32_t launcherUpdateAppImageSize(const esp_partition_t *partition) {
+    esp_image_metadata_t metadata;
+    const esp_partition_pos_t pos = {.offset = partition->address, .size = partition->size};
+    return esp_image_get_metadata(&pos, &metadata) == ESP_OK ? metadata.image_len : 0;
+}
+
+bool launcherUpdateGrowSlot(const esp_partition_t *slot, uint32_t imageSize) {
+    String error;
+    LauncherPartitionTable table;
+    bool grown = false;
+    if (launcherPartitionReadCurrent(table, &error)) {
+        const uint32_t slotEnd = slot->address + slot->size;
+        for (const LauncherPartitionEntry &entry : table.entries) {
+            if (entry.offset != slotEnd || !entry.isData() ||
+                entry.subtype != ESP_PARTITION_SUBTYPE_DATA_COREDUMP)
+                continue;
+            launcherPartitionRemoveEntryByOffset(table, slotEnd);
+            break;
+        }
+        for (LauncherPartitionEntry &entry : table.entries) {
+            if (entry.offset == slot->address)
+                entry.size = launcherAlignUp(imageSize, LAUNCHER_APP_PARTITION_ALIGNMENT);
+        }
+        // Validation rejects the new size if it runs into the next partition.
+        grown =
+            launcherPartitionValidate(table, &error) && launcherPartitionWriteGeneratedTable(table, &error);
+    }
+    if (!grown) launcherConsolePrintf("Launcher slot resize failed: %s\n", error.c_str());
+    return grown;
+}
+
 bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removedOta) {
     ctx.error = LAUNCHER_UPDATE_ERROR_OK;
     if (removedOta) *removedOta = false;

@@ -44,6 +44,11 @@ bool launcherUpdateErasePartition(const esp_partition_t *partition);
 bool launcherUpdateCopyPartition(
     const esp_partition_t *source, const esp_partition_t *destination, LauncherUpdateProgress cb = nullptr
 );
+// Size of the app image stored in `partition`, which can be smaller than the partition (0 if invalid).
+uint32_t launcherUpdateAppImageSize(const esp_partition_t *partition);
+// Rewrites the partition table so `slot` can hold imageSize, taking over the coredump partition that
+// follows it. Nothing is written if that is not enough. Needs a reboot to take effect.
+bool launcherUpdateGrowSlot(const esp_partition_t *slot, uint32_t imageSize);
 bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removedOta = nullptr);
 bool launcherRawUpdateStream(
     Stream &source, uint32_t address, size_t partitionSize, size_t imageSize, bool appImage,

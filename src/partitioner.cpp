@@ -1121,6 +1121,16 @@ void partitionCrawler() {
         return;
     }
 
+    // The new Launcher may be bigger than the slot in the table it was installed under. Check before
+    // erasing: a truncated copy does not boot, and the running copy is removed afterwards.
+    const uint32_t imageSize = launcherUpdateAppImageSize(running_partition);
+    if (imageSize == 0 || imageSize > test_partition->size) {
+        if (imageSize != 0 && launcherUpdateGrowSlot(test_partition, imageSize))
+            return (void)releaseHeapObjectsAndReboot(); // the copy runs on the next boot
+        displayError("Use M5Burner!");
+        return;
+    }
+
     ESP_LOGI(TAG, "Erasing test partition");
     if (!launcherUpdateErasePartition(test_partition)) {
         ESP_LOGE(TAG, "Failed to erase test partition");
