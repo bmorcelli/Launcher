@@ -1502,7 +1502,8 @@ int loopOptions(std::vector<Option> &options, bool bright, uint16_t al, uint16_t
             displayScrollingText(txt, coord);
         }
 
-#if defined(HAS_ENCODER) || defined(HAS_TOUCH) || defined(HAS_KEYBOARD)
+// With one button LongPress means Select is on its way, not that Prev is held
+#if defined(HAS_ENCODER) || defined(HAS_TOUCH) || defined(HAS_KEYBOARD) || defined(HAS_1_BUTTON)
 #if defined(HAS_TOUCH)
         // touchHeatMap only raises Esc from the [ESC] corner, never from list rows,
         // so it is kept for borderless lists too.
