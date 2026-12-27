@@ -618,12 +618,16 @@ bool hal_touch_read(const DeviceTouch &cfg, LTouchPoint &out) {
 #elif defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX) || defined(TOUCH_CTRL_GT9895) ||               \
     defined(TOUCH_CTRL_HI8561)
     if (touchLastRot != r) {
-#if defined(TOUCH_CTRL_GT9895)
-        // GT9895's digitizer grid is bigger than the panel -- if the board
-        // gave us its native resolution, use it to scale instead of just
-        // clamping (see DeviceTouch.raw_width/raw_height).
-        if (cfg.raw_width != 0 && cfg.raw_height != 0) touch.setTargetResolution(screenW, screenH);
-        else touch.setMaxCoordinates(screenW, screenH);
+#if defined(TOUCH_CTRL_GT9895) || defined(TOUCH_CTRL_GT911)
+        // The digitizer grid may differ from the panel -- if the board gave
+        // us its native resolution, use it to scale instead of just clamping
+        // (see DeviceTouch.raw_width/raw_height). SensorLib swaps before it
+        // scales, so the native size has to be swapped along.
+        if (cfg.raw_width != 0 && cfg.raw_height != 0) {
+            if (cfg.SwapXY[r]) touch.setResolution(cfg.raw_height, cfg.raw_width);
+            else touch.setResolution(cfg.raw_width, cfg.raw_height);
+            touch.setTargetResolution(screenW, screenH);
+        } else touch.setMaxCoordinates(screenW, screenH);
 #else
         touch.setMaxCoordinates(screenW, screenH);
 #endif

@@ -107,7 +107,7 @@ Touchscreen drivers selected by one `TOUCH_CTRL_*` build flag:
 | Macro | Chip / family | Bus | Notes |
 |---|---|---|---|
 | `TOUCH_CTRL_XPT2046` | XPT2046 (resistive) | SPI, via `CYD28_TouchscreenR` | Pins are separate `CYD28_TouchR_*` macros in `platformio.ini`, not `DeviceTouch` fields. Needs `-DHAS_RESISTIVE_TOUCH=1` for the calibration screen. |
-| `TOUCH_CTRL_GT911` | GT911 | I2C | Reports its own resolution. |
+| `TOUCH_CTRL_GT911` | GT911 | I2C | Reports its own resolution. If a unit's config does not match the panel (e.g. 480x272 on an 800x480 panel), copy `hal_touch_get_resolution()` into `DeviceTouch.raw_width`/`raw_height` after init to scale it (see `CYD_GT911_INT_NC` in `boards/CYD-2432S028`). |
 | `TOUCH_CTRL_CST8XX` | CST816/CST820/CST92xx family | I2C | Auto-detects across the CST8xx family. |
 | `TOUCH_CTRL_FT6X36` | FT6206/FT6236/FT6336(U)/FT3267/FT5336/FT3068 family | I2C | One driver covers the whole family — there's no separate "FT6336" driver. Polling mode (`interruptPolling()`), not IRQ-driven. |
 | `TOUCH_CTRL_GT9895` | GT9895 | I2C | Digitizer grid is larger than the panel and the chip doesn't report native resolution over I2C — the board must supply it via `DeviceTouch.raw_width`/`raw_height` (a fixed vendor/panel constant, e.g. 1060x2400). |

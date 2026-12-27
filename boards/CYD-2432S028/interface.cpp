@@ -9,18 +9,7 @@
 #endif
 
 #if defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX)
-// clang-format off
-// rotation:         0      1      2      3
-#ifndef CYD_SWAPXY
-  #define CYD_SWAPXY false, true, false, true
-#endif
-#ifndef CYD_MIRRORX
-  #define CYD_MIRRORX false, false, true, true
-#endif
-#ifndef CYD_MIRRORY
-  #define CYD_MIRRORY false, true, true, false
-#endif
-// clang-format on
+
 #include "hal/device.h"
 #include "hal/inputs/touch.h"
 // Per-rotation swap/mirror table, solved algebraically (not guessed) from
@@ -30,6 +19,12 @@
 // gone now, hal_touch_read() reproduces the exact same screen mapping in
 // one step, the same way every other already-migrated GT911/CST8xx board
 // does. See docs/etapa_7.md for the derivation.
+#if defined(CYD_GT911_INT_NC)
+// Native resolution read from the chip once, after init: units of the same
+// board ship with either 480x272 or 800x480 in the GT911 config.
+static uint16_t touchRawW = 0, touchRawH = 0;
+static void touchResetCb(bool level) { launcherGpioWrite(GT911_TOUCH_CONFIG_RST_GPIO_NUM, level); }
+#endif
 static DeviceTouch touchCfg() {
     DeviceTouch cfg;
 #if defined(TOUCH_CTRL_GT911)
@@ -37,15 +32,25 @@ static DeviceTouch touchCfg() {
     cfg.pin_scl = GT911_I2C_CONFIG_SCL_IO_NUM;
     cfg.pin_rst = GT911_TOUCH_CONFIG_RST_GPIO_NUM;
     cfg.pin_irq = GT911_TOUCH_CONFIG_INT_GPIO_NUM;
+#if defined(CYD_GT911_INT_NC)
+    // INT selects the I2C address on every reset and floats here, so the chip
+    // may come back on the other address. Going through reset_cb makes the HAL
+    // reset it only once, probe both addresses, and not reset after each touch.
+    cfg.pin_rst = -1;
+    cfg.reset_cb = touchResetCb;
+    cfg.raw_width = touchRawW;
+    cfg.raw_height = touchRawH;
+#endif
 #else
     cfg.pin_sda = CST816S_I2C_CONFIG_SDA_IO_NUM;
     cfg.pin_scl = CST816S_I2C_CONFIG_SCL_IO_NUM;
     cfg.pin_rst = CST816S_TOUCH_CONFIG_RST_GPIO_NUM;
     cfg.pin_irq = CST816S_TOUCH_CONFIG_INT_GPIO_NUM;
 #endif
-    bool swapXY[4] = {CYD_SWAPXY};
-    bool mirrorX[4] = {CYD_MIRRORX};
-    bool mirrorY[4] = {CYD_MIRRORY};
+    // rotation:       0      1      2      3
+    bool swapXY[4] = {false, true, false, true};
+    bool mirrorX[4] = {false, false, true, true};
+    bool mirrorY[4] = {false, true, true, false};
     for (int i = 0; i < 4; i++) {
         cfg.SwapXY[i] = swapXY[i];
         cfg.MirrorX[i] = mirrorX[i];
@@ -149,6 +154,10 @@ void _post_setup_gpio() {
     bool touchOk = hal_touch_init(touchCfg(), 0x5D, TFT_MOSI == CYD28_TouchR_MOSI);
 #elif defined(TOUCH_CTRL_GT911)
     bool touchOk = hal_touch_init(touchCfg());
+#if defined(CYD_GT911_INT_NC)
+    if (touchOk && hal_touch_get_resolution(touchRawW, touchRawH))
+        launcherConsolePrintf("GT911 native resolution: %ux%u\n", touchRawW, touchRawH);
+#endif
 #elif defined(TOUCH_CTRL_CST8XX)
     bool touchOk = hal_touch_init(touchCfg(), 0x15 /* CST816_SLAVE_ADDRESS -- also CST820's address */);
 #else
@@ -171,9 +180,17 @@ void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval); }
 void InputHandler(void) {
     static long d_tmp = launcherMillis();
 #if defined(TOUCH_CTRL_XPT2046) || defined(TOUCH_CTRL_GT911) || defined(TOUCH_CTRL_CST8XX)
+    LTouchPoint t;
+#if defined(CYD_GT911_INT_NC)
+    // No reset after each touch: read every cycle so a stale report is drained
+    // instead of showing up as a second tap.
+    const bool touched = hal_touch_read(touchCfg(), t);
+#endif
     if (launcherMillis() - d_tmp > 250 || LongPress) {
-        LTouchPoint t;
-        if (hal_touch_read(touchCfg(), t)) {
+#if !defined(CYD_GT911_INT_NC)
+        const bool touched = hal_touch_read(touchCfg(), t);
+#endif
+        if (touched) {
             d_tmp = launcherMillis();
             if (!hal_touch_apply(t)) return;
         }
