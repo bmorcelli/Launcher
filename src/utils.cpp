@@ -7,6 +7,9 @@
 #include <SD_MMC.h>
 #include <esp_heap_caps.h>
 #include <globals.h>
+#if defined(BOARD_SDMMC_POWER_CHANNEL)
+#include <esp32-hal-ldo.h>
+#endif
 /*********************************************************************
 ** Function: touchHeatMap
 ** Touchscreen Mapping, include this function after reading the touchPoint
@@ -111,6 +114,12 @@ bool releaseHeapObjectsAndReboot(void) {
     settings.shrinkToFit();
 
     SDM.end();
+#if defined(BOARD_SDMMC_POWER_CHANNEL)
+    // SD_MMC.end() leaves the LDO feeding the SD pins off, and no reset turns it back on.
+    // Firmware using the card over SPI does not know about it, so hand the pins over powered.
+    ldo_channel_handle_t sdIoLdo = nullptr;
+    ldoAcquireChannel(BOARD_SDMMC_POWER_CHANNEL, 3300, false, &sdIoLdo);
+#endif
     options.clear();
 
     fileToCopy = "";

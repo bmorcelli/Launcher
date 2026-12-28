@@ -70,6 +70,7 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
                     saveConfigs();
                 }
             }
+            wrongPass = false; // a plain Retry reuses this password
         }
 
         resetTftDisplay(10, 10, FGCOLOR, _fp);
@@ -96,9 +97,18 @@ bool wifiConnect(const String &ssid, int encryptation, bool isAP) {
                 // treat that as success instead of showing a spurious Retry menu.
                 if (launcherWifiIsConnected()) break;
                 options = {
-                    {"Retry",     [&]() { yield(); }            },
-                    {"Main Menu", [&]() { returnToMenu = true; }},
+                    {"Retry", [&]() { yield(); }},
                 };
+                // A wrong password is not always reported as such (it depends on the AP and on
+                // the hosted co-processor), so always offer to retype it.
+                if (encryptation > 0) {
+                    options.push_back({"Change password", [&]() {
+                                           // Drop the pending attempt, or the new password is ignored
+                                           launcherWifiStop();
+                                           wrongPass = true;
+                                       }});
+                }
+                options.push_back({"Main Menu", [&]() { returnToMenu = true; }});
                 loopOptions(options);
                 if (!returnToMenu) goto Retry;
                 launcherDelayMs(0);

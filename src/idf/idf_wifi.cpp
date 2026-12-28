@@ -77,6 +77,7 @@ void wifiEventHandler(void *, esp_event_base_t eventBase, int32_t eventId, void 
         if (disconnected) lastDisconnectReason = static_cast<wifi_err_reason_t>(disconnected->reason);
         xEventGroupClearBits(wifiEvents, WIFI_CONNECTED_BIT);
         if (expectingConnection) {
+            printf("[wifi] connect failed, reason %d\n", static_cast<int>(lastDisconnectReason));
             if (isWrongPasswordReason(lastDisconnectReason)) {
                 expectingConnection = false;
                 xEventGroupSetBits(wifiEvents, WIFI_FAIL_BIT);

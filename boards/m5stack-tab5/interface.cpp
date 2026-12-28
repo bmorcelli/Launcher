@@ -7,6 +7,7 @@
 #include <M5UnitUnified.h>
 #include <M5UnitUnifiedKEYBOARD.h>
 #include <Wire.h>
+#include <esp_rom_sys.h>
 #include <interface.h>
 
 /***************************************************************************************
@@ -229,7 +230,25 @@ void InputHandler(void) {
 
 void powerOff() { M5.Power.powerOff(); }
 
-#ifdef BOOT_LOGIC_ON_NVS // otherwise the default reboot() (ESP.restart) is used
+#ifndef BOOT_LOGIC_ON_NVS
+/*********************************************************************
+** Function: reboot
+** location: mykeyboard.cpp
+** Reboots leaving the board as close to a cold boot as possible.
+** ESP.restart() only resets the CPUs on the P4: the DSI keeps running without
+** its DMA (solid blue screen) and the GPIO setup leaks into the next firmware.
+**********************************************************************/
+void reboot() {
+    M5.Display.sleep(); // backlight off first, then the panel
+    launcherDelayMs(20);
+    // Back to its power-on defaults, the expander holds LCD_RST and TP_RST low
+    M5.getIOExpander(0).writeRegister8(0x01, 0xFF);
+    launcherDelayMs(100);
+    // Resets the peripherals too. The bootloader sees reason 3 and starts the
+    // selected firmware, as it does with the 12 of ESP.restart().
+    esp_rom_software_reset_system();
+}
+#else // power-cycle reboot, for the SD card on SPI
 /*********************************************************************
 ** Function: reboot
 ** location: mykeyboard.cpp
