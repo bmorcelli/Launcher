@@ -497,6 +497,48 @@ DSTATUS ff_sd_initialize(uint8_t pdrv) {
 
     AcquireSPI card_locked(card, 400000);
 
+    // The card keeps power across a chip restart, so it may still be running from before. If so, carry on
+    // with it: some cards, sent CMD0 while running, never finish starting again until power is cut.
+    // A card that has just been powered on does not answer CMD58 here, and takes the normal path below.
+    {
+        static const uint8_t cmd12[6] = {0x4C, 0, 0, 0, 0, 0x61};
+        static const uint8_t cmd58[6] = {0x7A, 0, 0, 0, 0, 0xFD};
+        token = 0xFF;
+        for (uint8_t attempt = 0; attempt < 2 && token; attempt++) {
+            sdIdleClockout(card);
+            if (!SD_SELECT(card->ssPin, LOW)) { goto unknown_card; }
+            if (attempt == 0) {
+                // The restart may have cut a transfer short: clock out the rest of the block, then stop it
+                for (uint16_t i = 0; i < 520; i++) { card->spi->transfer(0xFF); }
+                card->spi->writeBytes(cmd12, sizeof(cmd12));
+                for (uint8_t i = 0; i < 9; i++) { card->spi->transfer(0xFF); }
+            }
+            if (!sdWait(pdrv, 500)) { break; }
+            // The last byte, 0xFD, also ends a multiple block write that was waiting for more data
+            card->spi->writeBytes(cmd58, sizeof(cmd58));
+            token = 0xFF;
+            for (uint8_t i = 0; i < 9 && (token & 0x80); i++) { token = card->spi->transfer(0xFF); }
+        }
+        sdDeselectCard(pdrv);
+        // Something answered "ready": ask again properly, bit 31 is set once the card has started
+        if (token == 0 && sdTransaction(pdrv, READ_OCR, 0, &resp) == 0 && (resp >> 31)) {
+            token = sdTransaction(pdrv, CRC_ON_OFF, 1, NULL);
+            card->supports_crc = (token == 0);
+            // Only MMC cards refuse APP_CMD
+            card->type = (resp & (1 << 30))                               ? CARD_SDHC
+                         : sdTransaction(pdrv, APP_CMD, 0, NULL) == 0x04 ? CARD_MMC
+                                                                         : CARD_SD;
+            if ((token == 0 || token == 0x04) &&
+                (card->type == CARD_SDHC || sdTransaction(pdrv, SET_BLOCKLEN, 512, NULL) == 0) &&
+                (card->sectors = sdGetSectorsCount(pdrv))) {
+                if (card->frequency > 25000000) { card->frequency = 25000000; }
+                card->status &= ~STA_NOINIT;
+                return card->status;
+            }
+            card->supports_crc = true; // it did not work out: start from the beginning
+        }
+    }
+
     // First CMD0: response ignored, no retries (card may still be in SD mode).
     {
         static const uint8_t cmd0[6] = {0x40, 0, 0, 0, 0, 0x95};
@@ -663,10 +705,7 @@ bool sd_write_raw(uint8_t pdrv, uint8_t *buffer, DWORD sector) {
 uint8_t sdcard_uninit(uint8_t pdrv) {
     ardu_sdcard_t *card = s_cards[pdrv];
     if (pdrv >= FF_VOLUMES || card == NULL) { return 1; }
-    {
-        AcquireSPI lock(card);
-        sdTransaction(pdrv, GO_IDLE_STATE, 0, NULL);
-    } // lock is destructed here
+    // The card is left running on purpose: see ff_sd_initialize()
     ff_diskio_register(pdrv, NULL);
     s_cards[pdrv] = NULL;
     esp_err_t err = ESP_OK;
