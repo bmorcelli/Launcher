@@ -1,4 +1,5 @@
 #include "hal/inputs/touch_gesture.h"
+#include "hal/power/m5_sd_rail.h"
 #include "idf/launcher_platform.h"
 #include <M5Unified.h>
 #include <esp_arduino_version.h>
@@ -89,3 +90,8 @@ void InputHandler() {
 }
 
 void powerOff() { M5.Power.powerOff(); }
+
+void reboot() {
+    hal_m5_sd_power_cycle(m5::M5IOE1_Class::gpio6);
+    ESP.restart();
+}

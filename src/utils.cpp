@@ -1,6 +1,7 @@
 #include "utils.h"
 #include "display.h"
 #include "idf/idf_wifi.h"
+#include "mykeyboard.h"
 #include "settings.h"
 #include <SD.h>
 #include <SD_MMC.h>
@@ -91,7 +92,12 @@ bool releaseHeapObjectsAndReboot(void) {
     }
     rebootInProgress = true;
 
-    if (xHandle != nullptr) vTaskSuspend(xHandle);
+    if (xHandle != nullptr) {
+        // Not in the middle of a poll: it could hold the I2C lock reboot() needs on some boards.
+        launcherInputLock();
+        vTaskSuspend(xHandle);
+        launcherInputUnlock();
+    }
     launcherWifiStop();
 
     doc.clear();

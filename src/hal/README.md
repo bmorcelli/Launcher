@@ -31,6 +31,8 @@ commented worked example of every module below, and
   `m5stack-cardputer` for reference implementations).
 - `power/pmic.*` — battery-charger IC.
 - `power/gauge.*` — fuel-gauge IC.
+- `power/m5_sd_rail.h` — microSD power-cycle for `reboot()` on M5Stack boards
+  that switch the card rail through the M5IOE1 (CoreP4X, ToughC5).
 - `bright/bright.*` — backlight PWM curve.
 
 ## Conventions

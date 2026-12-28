@@ -229,6 +229,7 @@ void InputHandler(void) {
 
 void powerOff() { M5.Power.powerOff(); }
 
+#ifdef BOOT_LOGIC_ON_NVS // otherwise the default reboot() (ESP.restart) is used
 /*********************************************************************
 ** Function: reboot
 ** location: mykeyboard.cpp
@@ -344,3 +345,4 @@ void reboot() {
         launcherDelayMs(100);
     }
 }
+#endif

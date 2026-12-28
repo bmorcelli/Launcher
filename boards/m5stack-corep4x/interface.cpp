@@ -1,4 +1,5 @@
 #include "hal/inputs/touch_gesture.h"
+#include "hal/power/m5_sd_rail.h"
 #include "idf/launcher_platform.h"
 #include "p4x_network.h"
 #include <M5Unified.h>
@@ -56,3 +57,9 @@ void InputHandler() {
 }
 
 void powerOff() { M5.Power.powerOff(); }
+
+void reboot() {
+    // G12 also feeds Ethernet, the sensors and MBUS: they restart with the card.
+    hal_m5_sd_power_cycle(m5::M5IOE1_Class::gpio12);
+    ESP.restart();
+}
