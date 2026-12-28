@@ -1,13 +1,50 @@
 #include "touch_gesture.h"
 
 #if defined(HAS_TOUCH)
+#include "powerSave.h"
+#include "touch.h"
+#include <globals.h>
+
 volatile bool touchDragMode = false;
+
+void hal_touch_tap_or_drag(bool down, int16_t x, int16_t y) {
+    static bool active = false;
+    static bool swallow = false; // the rest of this contact is ignored
+    static bool drag = false;    // contact began in touchDragMode: it stays a drag
+
+    const bool first = down && !active;
+    active = down;
+    if (first) {
+        swallow = false;
+        drag = touchDragMode;
+    }
+    if (!down || swallow) return;
+    // A slider contact must not become a tap on the screen behind it.
+    if (drag && !touchDragMode) {
+        swallow = true;
+        return;
+    }
+    if (!first && !drag && !LongPress) return;
+
+    LTouchPoint point;
+    point.x = x;
+    point.y = y;
+    if (first || !drag) {
+        // Swallow the contact that woke the screen, and don't let a footer key repeat on sliders.
+        swallow = !hal_touch_apply(point) || (drag && y >= tftHeight);
+        return;
+    }
+    // A moving drag skips the footer and [ESC] zones: sliding over them is not a press.
+    wakeUpScreen();
+    touchPoint.x = x;
+    touchPoint.y = y;
+    touchPoint.pressed = true;
+    AnyKeyPress = true;
+}
 #endif
 
 #if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
 #include "idf/launcher_platform.h"
-#include "powerSave.h"
-#include <globals.h>
 
 void hal_touch_gesture(bool down, int16_t x, int16_t y) {
     static bool active = false;  // finger down on a gesture we own

@@ -1,5 +1,6 @@
 #include "hal/inputs/buttons.h"
 #include "hal/inputs/touch.h"
+#include "hal/inputs/touch_gesture.h"
 #include "idf/launcher_platform.h"
 #include "powerSave.h"
 #include <M5IOE1.h>
@@ -161,16 +162,11 @@ void _setBrightness(uint8_t brightval) {
 }
 
 void InputHandler(void) {
-    static long tm = 0;
     hal_buttons_poll_2();
 
-    if (launcherMillis() - tm > 200 || LongPress) {
-        LTouchPoint t;
-        if (hal_touch_read(touchCfg(), t)) {
-            tm = launcherMillis();
-            if (!hal_touch_apply(t)) return;
-        }
-    }
+    LTouchPoint t = {};
+    const bool down = hal_touch_read(touchCfg(), t);
+    hal_touch_tap_or_drag(down, t.x, t.y);
 }
 
 void powerOff() {

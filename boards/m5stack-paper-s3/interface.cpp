@@ -1,3 +1,4 @@
+#include "hal/inputs/touch_gesture.h"
 #include "idf/launcher_platform.h"
 #include "powerSave.h"
 #include <M5GFX.h>
@@ -32,39 +33,21 @@ void _setBrightness(uint8_t brightval) {
 }
 
 void InputHandler(void) {
-    static long tm = 0;
-    if (launcherMillis() - tm > 200 || LongPress) {
-        M5.update();
-        auto t = M5.Touch.getDetail();
-        if (t.isPressed() || t.isHolding()) {
-            launcherConsolePrintf("\nx1=%d, y1=%d, ", t.x, t.y);
-            tm = launcherMillis();
-            if (!wakeUpScreen()) AnyKeyPress = true;
-            else return;
-            if (rotation == 0) {
-            } else if (rotation == 2) {
-                t.y = (tftHeight + (_fm * LH + 4)) - t.y;
-                t.x = tftWidth - t.x;
-            }
-            if (rotation == 3) {
-                int tmp = t.x;
-                t.x = tftWidth - t.y;
-                t.y = tmp;
-            }
-            if (rotation == 1) {
-                int tmp = t.x;
-                t.x = t.y;
-                t.y = (tftHeight + (_fm * LH + 4)) - tmp;
-            }
-            launcherConsolePrintf("x2=%d, y2=%d, rot=%d\n", t.x, t.y, rotation);
-
-            // Touch point global variable
-            touchPoint.x = t.x;
-            touchPoint.y = t.y;
-            touchPoint.pressed = true;
-            touchHeatMap(touchPoint);
-        } else touchPoint.pressed = false;
+    M5.update();
+    auto t = M5.Touch.getDetail();
+    if (rotation == 2) {
+        t.y = (tftHeight + (_fm * LH + 4)) - t.y;
+        t.x = tftWidth - t.x;
+    } else if (rotation == 3) {
+        int tmp = t.x;
+        t.x = tftWidth - t.y;
+        t.y = tmp;
+    } else if (rotation == 1) {
+        int tmp = t.x;
+        t.x = t.y;
+        t.y = (tftHeight + (_fm * LH + 4)) - tmp;
     }
+    hal_touch_tap_or_drag(t.isPressed(), t.x, t.y);
 }
 
 void powerOff() {

@@ -1,4 +1,3 @@
-#include "hal/inputs/touch.h"
 #include "hal/inputs/touch_gesture.h"
 #include "idf/launcher_platform.h"
 #include <M5Unified.h>
@@ -82,34 +81,11 @@ int getBattery() { return M5.Power.getBatteryLevel(); }
 bool isCharging() { return M5.Power.isCharging(); }
 
 void InputHandler() {
-    static bool swallow = false;
-    static bool drag = false;
     M5.update();
-    if (!M5.Touch.getCount()) {
-        swallow = false;
-        return;
-    }
     const auto &t = M5.Touch.getDetail();
-    if (!t.isPressed()) {
-        swallow = false;
-        return;
-    }
-    if (swallow) return;
-    if (t.wasPressed()) drag = touchDragMode;
-    // A slider contact must not become another tap after leaving its dialog.
-    if (drag && !touchDragMode) {
-        swallow = true;
-        return;
-    }
-    // Menus get one event per tap. Only sliders and LongPress readers
-    // receive the live contact state until the finger lifts.
-    if (!t.wasPressed() && !LongPress && !drag) return;
-    if (t.x < 0 || t.x >= M5.Display.width() || t.y < 0 || t.y >= M5.Display.height()) return;
-    LTouchPoint point;
-    point.x = t.x;
-    point.y = t.y;
-    // Swallow the entire contact that woke the display, including any drag.
-    swallow = !hal_touch_apply(point);
+    const bool down = M5.Touch.getCount() && t.isPressed();
+    if (down && (t.x < 0 || t.x >= M5.Display.width() || t.y < 0 || t.y >= M5.Display.height())) return;
+    hal_touch_tap_or_drag(down, t.x, t.y);
 }
 
 void powerOff() { M5.Power.powerOff(); }

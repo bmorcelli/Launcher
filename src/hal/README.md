@@ -150,6 +150,12 @@ API:
   partition range) hold a `TouchDragScope` so the finger itself is published
   every poll instead of swipe steps. See
   `boards/seeedstudio-watcher-w1a` and `boards/m5stack-stopwatch`.
+- `hal_touch_tap_or_drag(down, x, y)` (`touch_gesture.h`, any `HAS_TOUCH`
+  board) — for rectangular panels whose driver reports the finger every
+  poll: one `hal_touch_apply()` per tap, repeated only while `LongPress` is
+  set, plus the live finger position while a slider holds a
+  `TouchDragScope`. Wake-up is handled inside. See `boards/m5stack-corep4x`
+  and `boards/m5stack-toughc5`.
 - `hal_touch_read_raw(out)` / `hal_touch_get_resolution(width, height)` — a
   raw escape hatch for `TOUCH_CTRL_GT911`/`_CST8XX`/`_FT6X36`/`_GT9895`/
   `_HI8561`/`_AXS5106L`/`_GT1151`: returns the point exactly as the driver reports it (no

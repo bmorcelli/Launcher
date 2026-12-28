@@ -203,8 +203,6 @@ bool rangeSlider(
     bool moveSelected = false;
 #if defined(HAS_TOUCH)
     TouchDragScope drag; // the finger drags the nearest handle
-#endif
-#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
     uint32_t lastSlide = 0;
 #endif
 
@@ -229,17 +227,22 @@ bool rangeSlider(
             const int confirmTop = barY + 14;
             const int confirmBottom = barY + 38;
 
-#if defined(LAUNCHER_ROUND_DISPLAY) && defined(HAS_TOUCH)
-            if (touchY >= sliderTop && touchY <= sliderBottom) lastSlide = launcherMillis();
-            else if (launcherMillis() - lastSlide < 300) continue; // a drag that slipped off the bar
+            const bool onBar = touchY >= sliderTop && touchY <= sliderBottom;
+            const bool slipped = !onBar && launcherMillis() - lastSlide < 300;
+            if (onBar || slipped) lastSlide = launcherMillis();
+            if (slipped) continue; // a drag that slipped off the bar must not confirm
+#if defined(LAUNCHER_ROUND_DISPLAY)
             if (roundBackHit(touchX, touchY)) return false;
 #endif
-            if (touchY >= confirmTop && touchY <= confirmBottom) return true;
-            if (touchY >= sliderTop && touchY <= sliderBottom) {
+            if (!onBar && touchY >= confirmTop && touchY <= confirmBottom) return true;
+            if (onBar) {
+                const uint32_t oldStart = start, oldEnd = end;
+                const int oldMove = moveStart;
                 applySliderTouch(
                     touchX, minOffset, maxOffset, step, minSize, start, end, moveStart, moveSelected
                 );
-                redraw = true;
+                // A resting finger keeps reporting: only repaint when something changed.
+                if (start != oldStart || end != oldEnd || moveStart != oldMove) redraw = true;
                 continue;
             }
         }

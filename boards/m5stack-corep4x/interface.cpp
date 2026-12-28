@@ -1,4 +1,4 @@
-#include "hal/inputs/touch.h"
+#include "hal/inputs/touch_gesture.h"
 #include "idf/launcher_platform.h"
 #include "p4x_network.h"
 #include <M5Unified.h>
@@ -49,15 +49,10 @@ bool isCharging() { return M5.Power.isCharging() == m5::Power_Class::is_charging
 
 void InputHandler() {
     M5.update();
-    if (!M5.Touch.getCount()) return;
     const auto &t = M5.Touch.getDetail();
-    // Emit one event per tap unless Launcher explicitly polls a hold.
-    if (!t.wasPressed() && !(LongPress && t.isPressed())) return;
-    if (t.x < 0 || t.x >= TFT_WIDTH || t.y < 0 || t.y >= TFT_HEIGHT) return;
-    LTouchPoint point;
-    point.x = t.x;
-    point.y = t.y;
-    hal_touch_apply(point);
+    const bool down = M5.Touch.getCount() && t.isPressed();
+    if (down && (t.x < 0 || t.x >= TFT_WIDTH || t.y < 0 || t.y >= TFT_HEIGHT)) return;
+    hal_touch_tap_or_drag(down, t.x, t.y);
 }
 
 void powerOff() { M5.Power.powerOff(); }
