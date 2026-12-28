@@ -503,8 +503,13 @@ DSTATUS ff_sd_initialize(uint8_t pdrv) {
     {
         static const uint8_t cmd12[6] = {0x4C, 0, 0, 0, 0, 0x61};
         static const uint8_t cmd58[6] = {0x7A, 0, 0, 0, 0, 0xFD};
+        const uint32_t start = millis();
+        bool running = false;
+        uint8_t refused = 0;
         token = 0xFF;
-        for (uint8_t attempt = 0; attempt < 2 && token; attempt++) {
+        // Two tries, and more if there is no answer at all: a card cut off while saving can stay silent for a moment
+        for (uint8_t attempt = 0; attempt < 2 || ((token & 0x80) && millis() - start < 150); attempt++) {
+            if (attempt > 1) { delay(5); }
             sdIdleClockout(card);
             if (!SD_SELECT(card->ssPin, LOW)) { goto unknown_card; }
             if (attempt == 0) {
@@ -518,10 +523,17 @@ DSTATUS ff_sd_initialize(uint8_t pdrv) {
             card->spi->writeBytes(cmd58, sizeof(cmd58));
             token = 0xFF;
             for (uint8_t i = 0; i < 9 && (token & 0x80); i++) { token = card->spi->transfer(0xFF); }
+            if (token) { continue; }
+            // Something answered "ready": ask again properly, bit 31 is set once the card has started
+            sdDeselectCard(pdrv);
+            running = sdTransaction(pdrv, READ_OCR, 0, &resp) == 0 && (resp >> 31);
+            if (running) { break; }
+            // A card that is busy saving holds the line low, which also reads as 0: wait for it and ask again
+            token = 0xFF;
+            if (++refused < 4) { attempt = 0; }
         }
         sdDeselectCard(pdrv);
-        // Something answered "ready": ask again properly, bit 31 is set once the card has started
-        if (token == 0 && sdTransaction(pdrv, READ_OCR, 0, &resp) == 0 && (resp >> 31)) {
+        if (running) {
             token = sdTransaction(pdrv, CRC_ON_OFF, 1, NULL);
             card->supports_crc = (token == 0);
             // Only MMC cards refuse APP_CMD
