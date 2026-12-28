@@ -189,6 +189,14 @@
             "link": "https://shop.m5stack.com/products/m5stack-corep4x-dev-kit-with-2-64-inch-display-esp32-p4?ref=Pirata",
             "family": "ESP32-P4",
             "id": "m5stack-corep4x"
+        },
+        {
+            "display": true,
+            "name": "ToughC5",
+            "description": "",
+            "link": "https://shop.m5stack.com/products/m5stack-toughc5-iot-dev-kit-esp32-c5?ref=Pirata",
+            "family": "ESP32-C5",
+            "id": "m5stack-toughc5"
         }
     ],
     "Headless": [
