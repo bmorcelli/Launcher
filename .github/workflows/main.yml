@@ -63,8 +63,9 @@
             - { env: "m5stack-core2"              }
             - { env: "m5stack-core"               }
             - { env: "m5stack-core-4Mb"           }
-            - { env: "m5stack-corep4x"           }
+            - { env: "m5stack-corep4x"            }
             - { env: "m5stack-cores3"             }
+            - { env: "m5stack-dial"               }
             - { env: "m5stack-dinmeter"           }
             - { env: "m5stack-tab5"               }
             - { env: "m5stack-paper-s3"           }
@@ -73,8 +74,8 @@
             - { env: "m5stack-paper-diy"          }
             - { env: "m5stack-paper-mono"         }
             - { env: "m5stack-sticks3"            }
-            - { env: "m5stack-stopwatch"         }
-            - { env: "m5stack-toughc5"          }
+            - { env: "m5stack-stopwatch"          }
+            - { env: "m5stack-toughc5"            }
             - { env: "headless-esp32s3-4mb"       }
             - { env: "headless-esp32s3-8mb"       }
             - { env: "headless-esp32s3-16mb"      }
@@ -120,7 +121,7 @@
             - { env: "lilygo-t-watch-s3"          }
             - { env: "lilygo-t-watch-ultra"       }
             - { env: "reaper"                     }
-            - { env: "renphone-accretion"        }
+            - { env: "renphone-accretion"         }
             - { env: "seeedstudio-esp32s3-touch-147" }
             - { env: "seeedstudio-meshpager-x2"   }
             - { env: "seeedstudio-reterminal-d1001" }
