@@ -1026,6 +1026,9 @@ Opt_Coord drawOptions(
         snprintf(txt, sizeof(txt), "%-*s", labelCharLimit, opt[optionIndex].label.c_str());
 
         if (rowNeedsPaint) {
+            // The small font covers only part of the row: clear the rest, or the
+            // previous page shows through above and below the label.
+            if (labelSize != _fm) tft->fillRect(labelX, rowTop, labelWidth, lineHeight, bgcolor);
             tft->setCursor(labelX, labelY);
             tft->setTextColor(color, bgcolor);
             tft->print(txt);

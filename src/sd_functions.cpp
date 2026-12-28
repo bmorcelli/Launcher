@@ -813,16 +813,25 @@ static bool readSdInstallImage(
     std::vector<LauncherInstallDataPartition> &dataPartitions
 ) {
     uint8_t partitionEntry[LAUNCHER_PARTITION_ENTRY_SIZE];
-    if (!file.seek(0x8000)) return false;
-    file.read(partitionEntry, 16);
+    if (file.size() <= LAUNCHER_PARTITION_TABLE_OFFSET) return false;
 
-    if (partitionEntry[0] != 0xAA || partitionEntry[1] != 0x50 || partitionEntry[2] != 0x01) {
+    // Firmwares with a larger bootloader move the table past 0x8000
+    // (CONFIG_PARTITION_TABLE_OFFSET), so check every sector up to 0x10000.
+    constexpr uint32_t lastTableOffset = 0x10000;
+    uint32_t tableOffset = LAUNCHER_PARTITION_TABLE_OFFSET;
+    for (; tableOffset <= lastTableOffset; tableOffset += LAUNCHER_FLASH_SECTOR_SIZE) {
+        if (readSdBytes(file, tableOffset, partitionEntry, 16) && partitionEntry[0] == 0xAA &&
+            partitionEntry[1] == 0x50 && partitionEntry[2] == 0x01)
+            break;
+    }
+
+    if (tableOffset > lastTableOffset) {
         app_size = effectiveSdAppSize(file, 0, file.size());
         return true;
     }
     {
         for (int i = 0; i < LAUNCHER_PARTITION_TABLE_SIZE; i += LAUNCHER_PARTITION_ENTRY_SIZE) {
-            if (!file.seek(0x8000 + i)) return false;
+            if (!file.seek(tableOffset + i)) return false;
             if (file.read(partitionEntry, LAUNCHER_PARTITION_ENTRY_SIZE) != LAUNCHER_PARTITION_ENTRY_SIZE)
                 return false;
             if (partitionEntry[0] == 0xEB && partitionEntry[1] == 0xEB) break;
