@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "sd_functions.h"
 #include "app_registry.h"
 #include "backup_manager.h"
@@ -152,7 +153,7 @@ bool copyFile(const String &path) {
         file.close();
         return true;
     } else {
-        displayError("Cannot copy Folder");
+        displayError(UI_TEXT("Cannot copy Folder", "Нельзя копировать папку"));
         file.close();
         return false;
     }
@@ -223,7 +224,7 @@ bool createFolder(String path) {
     }
     if (path != "/") path += "/";
     if (!SDM.mkdir(path + foldername)) {
-        displayError("Couldn't create folder");
+        displayError(UI_TEXT("Couldn't create folder", "Не удалось создать папку"));
         return false;
     }
     return true;
@@ -257,12 +258,12 @@ void readFs(String &folder, std::vector<Option> &opt) {
     opt.clear();
     if (!setupSdCard()) {
         // Serial.println("Falha ao iniciar o cartão SD");
-        displayError("SD not found or not formatted in FAT32");
+        displayError(UI_TEXT("SD not found or not formatted in FAT32", "Нужна SD-карта FAT32"));
         return; // Retornar imediatamente em caso de falha
     }
     File root = SDM.open(folder);
     if (!root || !root.isDirectory()) {
-        displayError("Fail open root");
+        displayError(UI_TEXT("Fail open root", "Не удалось открыть папку"));
         SDM.end();
         sdcardMounted = false;
         return; // Retornar imediatamente se não for possível abrir o diretório
@@ -306,7 +307,7 @@ static bool isReservedBindKey(char c) {
 }
 
 static bool captureBindKey(char &outKey) {
-    displayRedStripe("Press a key to bind...");
+    displayRedStripe(UI_TEXT("Press a key to bind...", "Нажми клавишу..."));
     while (true) {
         keyStroke key = _getKeyPress();
         if (key.pressed) {
@@ -315,7 +316,7 @@ static bool captureBindKey(char &outKey) {
                 char candidate = key.word[0];
                 if (candidate >= 'A' && candidate <= 'Z') candidate += ('a' - 'A');
                 if (isReservedBindKey(candidate)) {
-                    displayRedStripe("Key reserved for navigation");
+                    displayRedStripe(UI_TEXT("Key reserved for navigation", "Клавиша занята навигацией"));
                     continue;
                 }
                 outKey = candidate;
@@ -413,10 +414,10 @@ RESTART:
         }
 
         std::vector<Option> opt = {
-            {"New Folder", [=]() { createFolder(Folder); }                       },
-            {"Rename",     [=]() { renameFile(fileToUse, options[index].label); }},
-            {"Delete",     [=]() { deleteFromSd(fileToUse); }                    },
-            {"Main Menu",  [=]() { returnToMenu = true; }                        },
+            {UI_TEXT("New Folder", "Новая папка"), [=]() { createFolder(Folder); }                       },
+            {UI_TEXT("Rename", "Переименовать"),     [=]() { renameFile(fileToUse, options[index].label); }},
+            {UI_TEXT("Delete", "Удалить"),     [=]() { deleteFromSd(fileToUse); }                    },
+            {UI_TEXT("Main Menu", "Главное меню"),  [=]() { returnToMenu = true; }                        },
         };
         Menuindex = loopOptions(opt);
         // Menu for if it is an Operator
@@ -424,7 +425,7 @@ RESTART:
         if (LongPressDetected) {
             bkf = false;
             std::vector<Option> opt = {
-                {"New Folder", [=]() { createFolder(Folder); }},
+                {UI_TEXT("New Folder", "Новая папка"), [=]() { createFolder(Folder); }},
             };
             if (fileToCopy != "") opt.push_back({"Paste", [=]() { pasteFile(Folder); }});
             opt.push_back({"Main Menu", [=]() { returnToMenu = true; }});
@@ -442,10 +443,10 @@ RESTART:
         }
     } else {
         std::vector<Option> opt = {
-            {"Install",    [=]() { updateFromSD(fileToUse); }                    },
-            {"New Folder", [=]() { createFolder(Folder); }                       },
-            {"Rename",     [=]() { renameFile(fileToUse, options[index].label); }},
-            {"Copy",       [=]() { copyFile(fileToUse); }                        },
+            {UI_TEXT("Install", "Прошить"),    [=]() { updateFromSD(fileToUse); }                    },
+            {UI_TEXT("New Folder", "Новая папка"), [=]() { createFolder(Folder); }                       },
+            {UI_TEXT("Rename", "Переименовать"),     [=]() { renameFile(fileToUse, options[index].label); }},
+            {UI_TEXT("Copy", "Копировать"),       [=]() { copyFile(fileToUse); }                        },
         };
 #if defined(HAS_KEYBOARD)
         {
@@ -661,12 +662,12 @@ static bool installFromSdDynamic(
     String error;
     LauncherPartitionTable table;
     if (!launcherPartitionReadCurrent(table, &error)) {
-        displayError(error.length() ? error : "Partition read failed");
+        displayError(error.length() ? error : UI_TEXT("Partition read failed", "Ошибка чтения раздела"));
         return false;
     }
 
     if (appSize == 0 || appOffset + appSize > file.size()) {
-        displayError("Invalid app image");
+        displayError(UI_TEXT("Invalid app image", "Неверная прошивка"));
         return false;
     }
 
@@ -685,11 +686,11 @@ static bool installFromSdDynamic(
               )
             : !launcherSelectUpdateLayout(table, appSize, updateLabel, dataPartitions, appEntry, error)) {
         launcherConsolePrintf("SD install layout failed: %s\n", error.c_str());
-        displayError(error.length() ? error : "No install space");
+        displayError(error.length() ? error : UI_TEXT("No install space", "Не хватает места"));
         return false;
     }
     if (!launcherPartitionValidate(table, &error)) {
-        displayError(error.length() ? error : "Invalid table");
+        displayError(error.length() ? error : UI_TEXT("Invalid table", "Ошибка разметки"));
         return false;
     }
 
@@ -704,10 +705,10 @@ static bool installFromSdDynamic(
             if (autoBackup) {
                 int choice = -1;
                 std::vector<Option> opts = {
-                    {"Restore Data",  [&]() { choice = 0; }},
-                    {"Fresh Install", [&]() { choice = 1; }},
+                    {UI_TEXT("Restore Data", "Вернуть данные"),  [&]() { choice = 0; }},
+                    {UI_TEXT("Fresh Install", "Чистая установка"), [&]() { choice = 1; }},
                 };
-                displayRedStripe("Previous backup found. Restore?");
+                displayRedStripe(UI_TEXT("Previous backup found. Restore?", "Нашлась копия. Восстановить?"));
                 loopOptions(opts);
                 shouldRestore = (choice == 0);
             } else {
@@ -720,7 +721,7 @@ static bool installFromSdDynamic(
     bool success = false;
     prog_handler = 0;
     if (!updateLabel.isEmpty() && !launcherApplyUpdateLayoutMoves(table, appEntry, error)) {
-        displayError(error.length() ? error : "Move failed");
+        displayError(error.length() ? error : UI_TEXT("Move failed", "Ошибка переноса"));
         goto DONE;
     }
     if (!flashRawFromSd(file, appOffset, appSize, appEntry, true)) {
@@ -741,7 +742,7 @@ static bool installFromSdDynamic(
             if (willRestore) continue;
         }
         const char *typeStr = dp.subtype == 0x81 ? "FAT" : dp.subtype == 0x83 ? "LittleFS" : "SPIFFS";
-        displayRedStripe(String("Installing ") + typeStr);
+        displayRedStripe(String(UI_TEXT("Installing ", "Установка ")) + typeStr);
         prog_handler = 1;
         const uint32_t copySize = dp.copySize > dp.entry.size ? dp.entry.size : dp.copySize;
         if (!flashRawFromSd(file, dp.sourceOffset, copySize, dp.entry, false)) {
@@ -750,15 +751,15 @@ static bool installFromSdDynamic(
         }
     }
 
-    displayRedStripe("Writing table");
+    displayRedStripe(UI_TEXT("Writing table", "Запись таблицы"));
     if (!launcherPartitionWriteGeneratedTable(table, &error)) {
-        displayError(error.length() ? error : "Table failed");
+        displayError(error.length() ? error : UI_TEXT("Table failed", "Ошибка таблицы"));
         goto DONE;
     }
 
-    displayRedStripe("Setting boot");
+    displayRedStripe(UI_TEXT("Setting boot", "Настройка запуска"));
     if (!launcherPartitionSetOtaBoot(table, appEntry.subtype, &error)) {
-        displayError(error.length() ? error : "Boot failed");
+        displayError(error.length() ? error : UI_TEXT("Boot failed", "Сбой запуска"));
         goto DONE;
     }
 
@@ -965,9 +966,9 @@ void updateFromSD(const String &path, const String &updateLabel) {
                 } else if (spiffsIt->copySize > 0) {
                     bool copySpiffs = true;
                     options = {
-                        {"SPIFFS No",  [&]() { copySpiffs = false; } },
-                        {"SPIFFS Yes", [&]() { copySpiffs = true; }  },
-                        {"Cancel",     [&]() { returnToMenu = true; }}
+                        {UI_TEXT("SPIFFS No", "Без SPIFFS"),  [&]() { copySpiffs = false; } },
+                        {UI_TEXT("SPIFFS Yes", "С SPIFFS"), [&]() { copySpiffs = true; }  },
+                        {UI_TEXT("Cancel", "Отмена"),     [&]() { returnToMenu = true; }}
                     };
                     if (loopOptions(options) < 0 || returnToMenu) {
                         file.close();
@@ -987,12 +988,12 @@ void updateFromSD(const String &path, const String &updateLabel) {
             goto Exit;
         }
         file.close();
-        displayMsg("Complete");
+        displayMsg(UI_TEXT("Complete", "Готово"));
 
         return (void)releaseHeapObjectsAndReboot();
     }
 Exit:
-    displayError("Update Error.");
+    displayError(UI_TEXT("Update Error.", "Ошибка прошивки"));
 }
 
 /***************************************************************************************
@@ -1002,7 +1003,7 @@ Exit:
 bool performDATAUpdate(Stream &updateSource, size_t updateSize, const char *label) {
     prog_handler = 1;
     progressHandler(0, 500);
-    displayRedStripe("Updating partition");
+    displayRedStripe(UI_TEXT("Updating partition", "Запись раздела"));
     log_i("Updating DATA partition: %s", label);
 
     const esp_partition_t *partition =

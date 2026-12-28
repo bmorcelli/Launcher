@@ -1,3 +1,4 @@
+#include "ui_language.h"
 #include "app_registry.h"
 #include "backup_manager.h"
 #include "ble_bonds.h"
@@ -150,8 +151,8 @@ bool isVersionToken(const String &token, bool dotted) {
 bool confirmAppDelete(const String &title) {
     bool confirmed = false;
     std::vector<Option> confirmOptions = {
-        {"Delete", [&]() { confirmed = true; } },
-        {"Cancel", [&]() { confirmed = false; }},
+        {UI_TEXT("Delete", "Удалить"), [&]() { confirmed = true; } },
+        {UI_TEXT("Cancel", "Отмена"), [&]() { confirmed = false; }},
     };
     displayRedStripe(title);
     loopOptions(confirmOptions);
@@ -448,7 +449,7 @@ static bool reportStepFailed(const String &error, const char *fallback) {
 }
 
 static bool reportAppNotFound() {
-    displayError("App not found");
+    displayError(UI_TEXT("App not found", "Приложение не найдено"));
     return false;
 }
 
@@ -519,15 +520,15 @@ bool launcherDeleteAppByLabel(const char *label) {
         if (!bkInfo.partitions.empty()) {
             int choice = -1;
             std::vector<Option> opts = {
-                {"Backup Data partition", [&]() { choice = 0; }},
-                {"Remove Without Backup", [&]() { choice = 1; }},
-                {"Cancel",                [&]() { choice = 2; }},
+                {UI_TEXT("Backup Data partition", "Копия раздела данных"), [&]() { choice = 0; }},
+                {UI_TEXT("Remove Without Backup", "Удалить без копии"), [&]() { choice = 1; }},
+                {UI_TEXT("Cancel", "Отмена"),                [&]() { choice = 2; }},
             };
             displayRedStripe((String("Backup data for ") + appName + "?").c_str());
             loopOptions(opts);
             if (choice == 2) return false;
             if (choice == 0) {
-                if (!backupAllPartitionsForApp(appNum)) displayError("Backup failed");
+                if (!backupAllPartitionsForApp(appNum)) displayError(UI_TEXT("Backup failed", "Ошибка копирования"));
             }
         }
     }
@@ -562,12 +563,12 @@ bool launcherDeleteAppByLabel(const char *label) {
     if (!launcherPartitionCompact(edited, &error)) return reportStepFailed(error, "Compact failed");
     if (!launcherPartitionValidate(edited, &error)) return reportStepFailed(error, "Invalid table");
 
-    displayRedStripe("Clearing boot");
+    displayRedStripe(UI_TEXT("Clearing boot", "Сброс автозапуска"));
     if (!launcherPartitionClearOtaBoot(table, &error)) {
         return reportStepFailed(error, "Boot clear failed");
     }
 
-    displayRedStripe("Removing firmware");
+    displayRedStripe(UI_TEXT("Removing firmware", "Удаление прошивки"));
     for (const LauncherPartitionEntry &removed : removedEntries) {
         esp_err_t err = esp_flash_erase_region(nullptr, removed.offset, removed.size);
         if (err != ESP_OK) {
@@ -582,18 +583,18 @@ bool launcherDeleteAppByLabel(const char *label) {
         }
     }
 
-    displayRedStripe("Optimizing flash");
+    displayRedStripe(UI_TEXT("Optimizing flash", "Перенос разделов"));
     if (!launcherPartitionMigrateMovedData(table, edited, &error)) {
         return reportStepFailed(error, "Move failed");
     }
 
-    displayRedStripe("Writing table");
+    displayRedStripe(UI_TEXT("Writing table", "Запись таблицы"));
     if (!launcherPartitionWriteGeneratedTable(edited, &error)) {
         return reportStepFailed(error, "Write failed");
     }
 
     launcherRemoveAppMetadata(label);
-    displayMsg("Restart needed");
+    displayMsg(UI_TEXT("Restart needed", "Нужна перезагрузка"));
 
     return releaseHeapObjectsAndReboot();
 }
@@ -614,7 +615,7 @@ bool launcherRenameAppByLabel(const char *label) {
     String appNum = loadAppNumForLabel(label);
     if (!appNum.isEmpty()) { updateInstalledAppName(appNum, newName); }
 
-    displayMsg("App renamed");
+    displayMsg(UI_TEXT("App renamed", "Приложение переименовано"));
     return true;
 }
 
@@ -629,10 +630,10 @@ static void showAppBackupMenu(const String &appNum) {
                             displayRedStripe(("Backing up " + bp.label + "...").c_str());
                             String path = backupPartition(appNum, bp.label.c_str(), bp.type.c_str());
                             if (path.isEmpty()) {
-                                displayError("Backup failed: " + bp.label);
+                                displayError(UI_TEXT("Backup failed: ", "Ошибка копирования ") + bp.label);
                                 return;
                             }
-                            displayMsg("Backup saved!");
+                            displayMsg(UI_TEXT("Backup saved!", "Копия сохранена"));
                         }});
     }
 
@@ -645,20 +646,20 @@ static void showAppBackupMenu(const String &appNum) {
 static void restoreLastDataForApp(const String &appNum) {
     int choice = -1;
     std::vector<Option> opts = {
-        {"Restore", [&]() { choice = 0; }},
-        {"Cancel",  [&]() { choice = 1; }},
+        {UI_TEXT("Restore", "Восстановить"), [&]() { choice = 0; }},
+        {UI_TEXT("Cancel", "Отмена"),  [&]() { choice = 1; }},
     };
-    displayRedStripe("Overwrite current data?");
+    displayRedStripe(UI_TEXT("Overwrite current data?", "Заменить текущие данные?"));
     loopOptions(opts);
     if (choice != 0) return;
 
-    if (!restoreLastBackupForApp(appNum)) displayError("Restore failed");
-    else displayMsg("Data restored");
+    if (!restoreLastBackupForApp(appNum)) displayError(UI_TEXT("Restore failed", "Ошибка восстановления"));
+    else displayMsg(UI_TEXT("Data restored", "Данные восстановлены"));
 }
 
 void launcherShowAppActions(const char *label) {
     if (!label || !label[0]) {
-        displayError("App not found");
+        displayError(UI_TEXT("App not found", "Приложение не найдено"));
         return;
     }
 
@@ -668,7 +669,7 @@ void launcherShowAppActions(const char *label) {
 
     std::vector<Option> appOptions = {
         {String("Launch ") + appName, [appLabel]() { launcherBootAppByLabel(appLabel.c_str()); }  },
-        {"Rename App",                [appLabel]() { launcherRenameAppByLabel(appLabel.c_str()); }},
+        {UI_TEXT("Rename App", "Переименовать"),                [appLabel]() { launcherRenameAppByLabel(appLabel.c_str()); }},
     };
 
     if (!appNum.isEmpty()) {
@@ -699,7 +700,7 @@ void launcherShowAppLauncher() {
     appOptions.push_back({"Cancel", []() {}});
 
     if (appOptions.size() <= 1) {
-        displayError("No apps found");
+        displayError(UI_TEXT("No apps found", "Приложений нет"));
         return;
     }
     loopOptions(appOptions);

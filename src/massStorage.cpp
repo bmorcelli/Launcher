@@ -1,3 +1,4 @@
+#include "ui_language.h"
 
 #include "massStorage.h"
 #include "display.h"
@@ -461,7 +462,7 @@ void MassStorage::setup() {
     setShouldStop(false);
 
     if (!setupSdCard()) {
-        displayError("SD card not found.");
+        displayError(UI_TEXT("SD card not found.", "SD-карта не найдена"));
         return;
     }
 
