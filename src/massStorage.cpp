@@ -162,6 +162,8 @@ void usbDeviceTask(void *param) {
     }
 }
 
+} // namespace
+
 void restoreUsbSerial() {
 // Only the full-speed path steals the pads from USB_SERIAL_JTAG, so only it has to hand
 // them back. On a high-speed board the console never moved.
@@ -195,6 +197,7 @@ void restoreUsbSerial() {
 #endif
 }
 
+namespace {
 bool beginUsbRaw() {
     if (s_usbStarted) return true;
 

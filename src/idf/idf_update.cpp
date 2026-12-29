@@ -69,14 +69,15 @@ bool isBootableRawApp(uint32_t address) {
     return err == ESP_OK && byte == ESP_IMAGE_HEADER_MAGIC;
 }
 
-bool verifyAppImage(uint32_t address, size_t partitionSize) {
+// Length of the app image at `address`, 0 if it is not valid.
+uint32_t verifyAppImage(uint32_t address, size_t partitionSize) {
     esp_image_metadata_t metadata;
     const esp_partition_pos_t pos = {
         .offset = address,
         .size = static_cast<uint32_t>(partitionSize),
     };
     esp_err_t err = esp_image_verify(ESP_IMAGE_VERIFY, &pos, &metadata);
-    return err == ESP_OK;
+    return err == ESP_OK ? metadata.image_len : 0;
 }
 
 bool validRawRange(uint32_t address, size_t size) {
@@ -120,6 +121,24 @@ void addRequiredBootPartitions(LauncherPartitionTable &table) {
         strncpy(entry.label, required.label, sizeof(entry.label) - 1);
         table.entries.push_back(entry);
     }
+}
+
+// Resizes the Launcher slot to hold imageSize and puts the coredump partition, which used to follow
+// it, in the first free space after its new end (dropped if there is none).
+void growLauncherSlot(LauncherPartitionTable &table, uint32_t slotAddress, uint32_t imageSize) {
+    LauncherPartitionEntry coredump;
+    for (LauncherPartitionEntry &entry : table.entries) {
+        if (entry.offset == slotAddress)
+            entry.size = launcherAlignUp(imageSize, LAUNCHER_APP_PARTITION_ALIGNMENT);
+        else if (entry.isData() && entry.subtype == ESP_PARTITION_SUBTYPE_DATA_COREDUMP) coredump = entry;
+    }
+    if (coredump.size == 0) return;
+
+    launcherPartitionRemoveEntryByOffset(table, coredump.offset);
+    LauncherPartitionRange range;
+    if (!launcherPartitionFindFreeRange(table, coredump.size, LAUNCHER_FLASH_SECTOR_SIZE, range)) return;
+    coredump.offset = range.offset;
+    table.entries.push_back(coredump);
 }
 
 bool writeRawFlashBytes(uint32_t address, const uint8_t *data, size_t len) {
@@ -433,43 +452,38 @@ bool launcherUpdateErasePartition(const esp_partition_t *partition) {
     return true;
 }
 
-bool launcherUpdateCopyPartition(
-    const esp_partition_t *source, const esp_partition_t *destination, LauncherUpdateProgress cb
-) {
-    ctx.error = LAUNCHER_UPDATE_ERROR_OK;
-    if (!source || !destination) {
-        ctx.error = LAUNCHER_UPDATE_ERROR_NO_PARTITION;
-        return false;
-    }
-
-    constexpr size_t bufferSize = 1024;
-    uint8_t buffer[bufferSize];
-    const size_t copySize = std::min(source->size, destination->size);
-    size_t copied = 0;
-    if (cb) cb(0, copySize);
-
-    while (copied < copySize) {
-        const size_t chunk = std::min(bufferSize, copySize - copied);
-        esp_err_t err = esp_partition_read(source, copied, buffer, chunk);
-        if (err != ESP_OK) {
-            ctx.error = LAUNCHER_UPDATE_ERROR_READ;
-            return false;
-        }
-
-        err = esp_partition_write(destination, copied, buffer, chunk);
-        if (err != ESP_OK) {
-            ctx.error = LAUNCHER_UPDATE_ERROR_WRITE;
-            return false;
-        }
-
-        copied += chunk;
-        if (cb) cb(copied, copySize);
-        launcherDelayMs(1);
-    }
-    return true;
+uint32_t launcherUpdateAppImageSize(const esp_partition_t *partition) {
+    return partition ? verifyAppImage(partition->address, partition->size) : 0;
 }
 
-bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removedOta) {
+bool launcherUpdateCopyApp(
+    const esp_partition_t *source, uint32_t address, size_t imageSize, LauncherUpdateProgress cb
+) {
+    if (!launcherRawUpdateBegin(address, roundUpToSector(imageSize), imageSize, true)) return false;
+
+    uint8_t buffer[1024];
+    size_t copied = 0;
+    if (cb) cb(0, imageSize);
+
+    while (copied < imageSize) {
+        const size_t chunk = std::min(sizeof(buffer), imageSize - copied);
+        if (esp_partition_read(source, copied, buffer, chunk) != ESP_OK) {
+            setError(LAUNCHER_UPDATE_ERROR_READ);
+            return false;
+        }
+        if (launcherRawUpdateWrite(buffer, chunk) != chunk) return false;
+
+        copied += chunk;
+        if (cb) cb(copied, imageSize);
+        launcherDelayMs(1);
+    }
+    return launcherRawUpdateEnd();
+}
+
+bool launcherUpdateRepairPartitionTable(
+    uint32_t removeOtaAddress, const esp_partition_t *slot, uint32_t imageSize, bool checkOnly,
+    bool *removedOta
+) {
     ctx.error = LAUNCHER_UPDATE_ERROR_OK;
     if (removedOta) *removedOta = false;
 
@@ -502,8 +516,17 @@ bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removed
         target.entries.end()
     );
 
-    if (!repairBootPartitions && !removed) return true;
+    const bool grow = imageSize > slot->size;
+    if (!repairBootPartitions && !removed && !grow) return true;
     if (repairBootPartitions) addRequiredBootPartitions(target);
+    if (grow) {
+        // The copy must not run over the image it is read from.
+        if (slot->address < removeOtaAddress && imageSize > removeOtaAddress - slot->address) {
+            ctx.error = LAUNCHER_UPDATE_ERROR_SPACE;
+            return false;
+        }
+        growLauncherSlot(target, slot->address, imageSize);
+    }
 
     std::sort(
         target.entries.begin(),
@@ -516,6 +539,7 @@ bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removed
         ctx.error = LAUNCHER_UPDATE_ERROR_BAD_ARGUMENT;
         return false;
     }
+    if (checkOnly) return true;
 
     if (!launcherPartitionWriteGeneratedTable(target, &error)) {
         launcherConsolePrintf("Partition table write failed: %s\n", error.c_str());
@@ -525,7 +549,10 @@ bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removed
 
     if (removedOta) *removedOta = removed;
     launcherConsolePrintf(
-        "Partition table updated: boot_repair=%d removed_ota=%d\n", repairBootPartitions, removed
+        "Partition table updated: boot_repair=%d removed_ota=%d grown=%d\n",
+        repairBootPartitions,
+        removed,
+        grow
     );
     return true;
 }

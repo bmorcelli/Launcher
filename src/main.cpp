@@ -526,6 +526,7 @@ void loop() {
                  displayError("Insert SD Card");
              }
          }, sdcardMounted},
+        {"OTG", tiny ? "USB drive" : "Launch from USB drive", [=]() { loopUsbDrive(); }},
 #endif
         {tiny ? "PM" : "PMan", "Partition Manager.", [=]() { partList(); }},
         {"CFG", tiny ? "Change Settings." : "Change Launcher Settings.", [=]() { settings_menu(); }}

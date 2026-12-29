@@ -41,10 +41,18 @@ bool launcherRawErase(uint32_t address, size_t size);
 bool launcherRawPrepareDataPartition(uint32_t address, size_t size);
 bool launcherClearCoredump();
 bool launcherUpdateErasePartition(const esp_partition_t *partition);
-bool launcherUpdateCopyPartition(
-    const esp_partition_t *source, const esp_partition_t *destination, LauncherUpdateProgress cb = nullptr
+// Verified size of the app image stored in `partition`, 0 if it is not valid.
+uint32_t launcherUpdateAppImageSize(const esp_partition_t *partition);
+// Copies the image to a raw address, which may go past the slot in the current table, and verifies it.
+bool launcherUpdateCopyApp(
+    const esp_partition_t *source, uint32_t address, size_t imageSize, LauncherUpdateProgress cb = nullptr
 );
-bool launcherUpdateRepairPartitionTable(uint32_t removeOtaAddress, bool *removedOta = nullptr);
+// Removes the OTA entry at removeOtaAddress, restores nvs/otadata and grows the Launcher `slot` if
+// imageSize doesn't fit in it, all in one table write. checkOnly tells if it is possible, writing nothing.
+bool launcherUpdateRepairPartitionTable(
+    uint32_t removeOtaAddress, const esp_partition_t *slot, uint32_t imageSize, bool checkOnly,
+    bool *removedOta = nullptr
+);
 bool launcherRawUpdateStream(
     Stream &source, uint32_t address, size_t partitionSize, size_t imageSize, bool appImage,
     LauncherUpdateProgress cb = nullptr

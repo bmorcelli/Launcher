@@ -1126,16 +1126,19 @@ void partitionCrawler() {
         return;
     }
 
-    ESP_LOGI(TAG, "Erasing test partition");
-    if (!launcherUpdateErasePartition(test_partition)) {
-        ESP_LOGE(TAG, "Failed to erase test partition");
+    // This Launcher may be bigger than the slot in the table it was installed under. Nothing is erased
+    // unless it fits; otherwise it keeps running from the OTA partition.
+    const uint32_t imageSize = launcherUpdateAppImageSize(running_partition);
+    if (imageSize == 0 ||
+        !launcherUpdateRepairPartitionTable(running_partition->address, test_partition, imageSize, true)) {
+        displayError("Use M5Burner!");
         return;
     }
 
     ESP_LOGI(TAG, "Copying running partition to test partition");
     progressHandler(0, 500);
     displayRedStripe("Launcher Update");
-    if (!launcherUpdateCopyPartition(running_partition, test_partition, progressHandler)) {
+    if (!launcherUpdateCopyApp(running_partition, test_partition->address, imageSize, progressHandler)) {
         ESP_LOGE(TAG, "Failed to copy partition data");
         displayError("Use M5Burner!");
         return;
@@ -1143,7 +1146,9 @@ void partitionCrawler() {
 
     bool removedRunningOta = false;
     displayRedStripe("Updating table");
-    if (!launcherUpdateRepairPartitionTable(running_partition->address, &removedRunningOta)) {
+    if (!launcherUpdateRepairPartitionTable(
+            running_partition->address, test_partition, imageSize, false, &removedRunningOta
+        )) {
         displayError("Partition fix failed");
         return;
     }

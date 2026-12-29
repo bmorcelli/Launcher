@@ -43,6 +43,8 @@ int32_t usbReadCallback(uint32_t lba, uint32_t offset, void *buffer, uint32_t bu
 bool usbStartStopCallback(uint8_t power_condition, bool start, bool load_eject);
 
 void drawUSBStickIcon(bool plugged);
+// Gives the USB PHY back to the serial console after something else used it.
+void restoreUsbSerial();
 
 #endif // SOC_USB_OTG_SUPPORTED && !DISABLE_MASS_STORAGE
 #endif // MASS_STORAGE_H
