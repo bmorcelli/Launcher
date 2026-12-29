@@ -494,6 +494,12 @@ static void handleFlashCommand(const String &name, uint32_t size, bool overwrite
         }
         written += got;
         launcherConsolePrintf("ACK %u/%u\n", static_cast<unsigned>(written), static_cast<unsigned>(size));
+        // Let IDLE0 run on this core between chunks. On some builds the receive loop
+        // keeps this task busy for the whole transfer, so the task watchdog fires
+        // mid-upload ("IDLE0 (CPU 0)" starved by "SerialConsole") and aborts a large
+        // image part-way through. One tick per 2 KB chunk adds well under a second
+        // to a 1.9 MB transfer and keeps the watchdog fed.
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
     if (ok) ok = launcherRawUpdateEnd();
     if (ok) ok = launcherPartitionWriteGeneratedTable(table, &error);
