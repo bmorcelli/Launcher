@@ -25,13 +25,10 @@ unused by this port.
   real chip size with `esp_flash_get_size()` (`partition_table_model.cpp`)
   and lays its OTA/data slots out in the free flash past the static
   partitions -- the CSV only has to place the launcher's own slot.
-- `support_files/custom_32Mb_p4.csv` (new file, sibling of the 16MB P4 one):
-  `app0` subtype **factory** 0x210000 @ 0x10000, coredump @ 0x220000. On the
-  P4, `partitioner.cpp` installs firmwares into
-  `ESP_PARTITION_SUBTYPE_APP_FACTORY` (unlike the S3's TEST), so reusing the
-  pre-existing `custom_32Mb.csv` (subtype `test`) would have left this board
-  unable to install anything. Everything past 0x230000 is managed by the
-  runtime partition model.
+- `support_files/custom_32Mb.csv`: `app0` subtype **test** 0x210000 @ 0x10000,
+  coredump @ 0x220000. Boards flashed with an older P4 table have `app0` as
+  **factory**; `partitionCrawler()` falls back to it on the P4, so they still
+  update. Everything past 0x230000 is managed by the runtime partition model.
 
 ## Display -- HX8394 DSI panel, 720x1280, 2 lanes
 

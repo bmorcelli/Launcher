@@ -1094,11 +1094,6 @@ void restorePartition(const char *partitionLabel) {
 
 #define TAG "Partitioneer"
 
-#if CONFIG_IDF_TARGET_ESP32P4
-#define TARGET_PARTITION ESP_PARTITION_SUBTYPE_APP_FACTORY
-#else
-#define TARGET_PARTITION ESP_PARTITION_SUBTYPE_APP_TEST
-#endif
 // Função principal
 void partitionCrawler() {
     const esp_partition_t *running_partition = esp_ota_get_running_partition();
@@ -1107,19 +1102,23 @@ void partitionCrawler() {
         return;
     }
 
-    if (running_partition->subtype == TARGET_PARTITION) {
-        ESP_LOGI(
-            TAG,
-            "Running partition is %s partition, no action taken",
-            TARGET_PARTITION == ESP_PARTITION_SUBTYPE_APP_TEST ? "TEST" : "FACTORY"
-        );
+    const esp_partition_t *test_partition =
+        esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_TEST, NULL);
+#if CONFIG_IDF_TARGET_ESP32P4
+    // P4 boards flashed with an older table have the Launcher in a FACTORY slot. P4 only: on other chips
+    // a FACTORY app isn't the Launcher and must not be overwritten.
+    if (test_partition == NULL) {
+        test_partition =
+            esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+    }
+#endif
+
+    if (test_partition != NULL && running_partition->address == test_partition->address) {
+        ESP_LOGI(TAG, "Running from the Launcher partition, no action taken");
         return;
     }
 
     displayRedStripe("Updating...");
-
-    const esp_partition_t *test_partition =
-        esp_partition_find_first(ESP_PARTITION_TYPE_APP, TARGET_PARTITION, NULL);
 
     if (test_partition == NULL) {
         ESP_LOGE(TAG, "Failed to find test partition");
