@@ -106,6 +106,9 @@ Things that need to be done in future updates
      * **CHANGED:** SDCard now mounts after bootscreen, allowing different methods of mounting SD (MMC or SPI) to work properly after start up, thanks to @zeiphon
      * **FIXED:** CoreS3 screen issues and orientation. Now it detects StackChan variant and sets it to the proper OTA listing
      * **FIXED:** USB-MSC not comming back to UART after use, thanks to @dcarnicer
+     * **FIXED:** Tab5 Reboot process, changed SD to SDIO and enhanced SD compatibility with other firmwares that use SPI
+     * **FIXED:** ES3C28P display issue due to framework upgrade
+     * **FIXED:** Serial upload process that were stopping in the middle.
      * **Port to** [M5Stack Core P4X](https://shop.m5stack.com/products/m5stack-corep4x-dev-kit-with-2-64-inch-display-esp32-p4?ref=Pirata), thanks to @valleytechsolutions
      * **Port to** [M5Stack Tough C5](https://shop.m5stack.com/products/m5stack-toughc5-iot-dev-kit-esp32-c5?ref=Pirata), thanks to @valleytechsolutions
      * **Port to** [M5Stack Chain Captain](https://shop.m5stack.com/products/chain-captain-dev-kit-esp32-s3?ref=Pirata)
