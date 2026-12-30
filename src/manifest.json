@@ -760,6 +760,14 @@
             "link": "https://github.com/bmorcelli/Launcher",
             "family": "ESP32-S3",
             "id": "esp32s3-ili9341-xpt2046"
+        },
+        {
+            "display": true,
+            "name": "Fatalcore",
+            "description": "Fatalcore Custom board",
+            "link": "https://github.com/Teapot174/fatalcore",
+            "family": "ESP32-S3",
+            "id": "fatalcore"
         }
     ],
     "Elecrow": [
