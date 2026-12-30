@@ -526,6 +526,8 @@ void loop() {
                  displayError("Insert SD Card");
              }
          }, sdcardMounted},
+#endif
+#if defined(ENABLE_OTG_READER)
         {"OTG", tiny ? "USB drive" : "Launch from USB drive", [=]() { loopUsbDrive(); }},
 #endif
         {tiny ? "PM" : "PMan", "Partition Manager.", [=]() { partList(); }},

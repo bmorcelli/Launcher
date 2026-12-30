@@ -30,7 +30,7 @@ String fileToCopy;
 String fileToUse;
 
 // Drive the file browser and the installer work on. Backups and settings stay on the SD card.
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
 static fs::FS *browseDrive = &SDM;
 static fs::FS *copyDrive = &SDM; // where fileToCopy is
 #define DRIVE (*browseDrive)
@@ -161,7 +161,7 @@ bool copyFile(const String &path) {
     File file = DRIVE.open(path, FILE_READ);
     if (!file.isDirectory()) {
         fileToCopy = path;
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
         copyDrive = browseDrive;
 #endif
         file.close();
@@ -183,7 +183,7 @@ bool pasteFile(const String &path) {
     uint8_t buffer[bufferSize];
 
     // Abrir o arquivo original
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
     // From the USB drive to the SD card: the drive was released when its browser closed.
     struct UsbSession {
         bool open;
@@ -291,7 +291,7 @@ void readFs(String &folder, std::vector<Option> &opt) {
     File root = DRIVE.open(folder);
     if (!root || !root.isDirectory()) {
         displayError("Fail open root");
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
         if (browseDrive == &usbDrive) return;
 #endif
         SDM.end();
@@ -483,7 +483,7 @@ RESTART:
             String upperFile = fileToUse;
             upperFile.toUpperCase();
             bool bindable = upperFile.endsWith(".BIN");
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
             bindable = bindable && browseDrive == &SDM; // bindings hold SD paths
 #endif
             if (bindable) {
@@ -515,7 +515,7 @@ RESTART:
     return fileToUse;
 }
 
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
 void loopUsbDrive() {
     if (!usbDriveBegin()) return;
     browseDrive = &usbDrive;

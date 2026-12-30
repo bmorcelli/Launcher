@@ -101,7 +101,7 @@ Things that need to be done in future updates
 
 ## Latest Changelog
 * 3.2.0 (WIP):
-     * **NEW:** `OTG` Option on Main Menu, to open Thumb driver (pendrive) as memory expansion, in case you don't have a suitable SD Card, or if your device doesn't have a TFCard slot, such as M5StickS3. It is available for ESP32-S3, S2, P4 and S31 variants, only if the USB port is tied directly to the chip, not using a CH340 or CP2102 to interface UART to Serial. Thanks to @Shurko-3 https://github.com/bmorcelli/Launcher/issues/437 and @hestela https://github.com/bmorcelli/Launcher/pull/530 for the idea. I haven't used your implementation, but enhanced it to make use less flash memory.
+     * **NEW:** `OTG` Option on Main Menu, to open Thumb driver (pendrive) as memory expansion, in case you don't have a suitable SD Card. For now it is available only on M5Stack Tab5 and CoreP4X, using the USB-A port, which supplies the 5V the drive needs. Thanks to @Shurko-3 https://github.com/bmorcelli/Launcher/issues/437 and @hestela https://github.com/bmorcelli/Launcher/pull/530 for the idea. I haven't used your implementation, but enhanced it to make use less flash memory.
      * **NEW:** Option to backup App. If you install a firmware directly from OTA, you can make a backup of it, without needing to download it again, Thanks to @stelios333
      * **CHANGED:** T-Deck Max now starts with Modem, GPS and backlight powered off, thanks to @pavelmachek
      * **CHANGED:** SDCard now mounts after bootscreen, allowing different methods of mounting SD (MMC or SPI) to work properly after start up, thanks to @zeiphon

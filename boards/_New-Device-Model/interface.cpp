@@ -187,6 +187,18 @@ END:
 }
 
 /*********************************************************************
+** Function: usbHostPower
+** location: usb_drive.cpp
+** Switches the 5V of the USB port on/off around the use of a USB drive. Only with
+** ENABLE_OTG_READER=1, and only if the board has to switch it (the weak default does nothing).
+**********************************************************************/
+// #include "usb_drive.h"
+// void usbHostPower(bool on) {
+//     digitalWrite(USB_5V_EN, on); // or the PMIC / IO expander, see boards/m5stack-corep4x
+//     launcherDelayMs(100);        // lets the 5V settle
+// }
+
+/*********************************************************************
 ** Function: powerOff
 ** location: mykeyboard.cpp
 ** Turns off the device (or try to)

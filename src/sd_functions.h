@@ -30,7 +30,7 @@ void readFs(String &folder, std::vector<Option> &opt);
 bool sortList(const Option &a, const Option &b);
 
 String loopSD(bool filePicker = false);
-#if defined(SOC_USB_OTG_SUPPORTED) && !defined(DISABLE_MASS_STORAGE)
+#if defined(ENABLE_OTG_READER)
 void loopUsbDrive(); // same browser, on a USB flash drive
 #endif
 

@@ -17,7 +17,8 @@ The Unit PoE-P4X and StamP4X Hub have different wiring.
 
 M5Unified sets up the internal display and turns on G12 before network
 and card initialization. Keep G12 high for both Ethernet and microSD.
-The Grove and USB-A 5 V outputs are disabled at startup. Battery level
+The Grove and USB-A 5 V outputs are disabled at startup. The `OTG` menu
+turns USB-A 5 V on while a USB drive is in use. Battery level
 is estimated from voltage. A battery is optional.
 
 M5GFX applies the mounting offsets to both panel and touch. Launcher

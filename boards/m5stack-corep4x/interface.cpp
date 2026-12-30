@@ -2,6 +2,7 @@
 #include "hal/power/m5_sd_rail.h"
 #include "idf/launcher_platform.h"
 #include "p4x_network.h"
+#include "usb_drive.h"
 #include <M5Unified.h>
 #include <interface.h>
 
@@ -54,6 +55,12 @@ void InputHandler() {
     const bool down = M5.Touch.getCount() && t.isPressed();
     if (down && (t.x < 0 || t.x >= TFT_WIDTH || t.y < 0 || t.y >= TFT_HEIGHT)) return;
     hal_touch_tap_or_drag(down, t.x, t.y);
+}
+
+// 5 V of the USB-A port, on only while a USB drive is in use.
+void usbHostPower(bool on) {
+    M5.Power.setUsbOutput(on);
+    launcherDelayMs(100);
 }
 
 void powerOff() { M5.Power.powerOff(); }
