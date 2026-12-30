@@ -120,6 +120,7 @@ Things that need to be done in future updates
      * **Port to** [SeeedStudio SenseCAP Watcher W1-A](https://wiki.seeedstudio.com/watcher/)
      * **Port to** [Waveshare ESP32-S31 Touch LCD 4.3C](https://docs.waveshare.com/ESP32-S31-Touch-LCD-4.3C) Thanks to @valleytechsolutions
      * **Port to** [Waveshare ESP32-S3 e-Paper 3.97](https://docs.waveshare.com/ESP32-S3-ePaper-3.97) Thanks to @dcarnicer
+     * **Port to:** [Fatalcore Custom board](https://github.com/Teapot174/fatalcore) by @Teapot174
 
 
 * 3.1.0:

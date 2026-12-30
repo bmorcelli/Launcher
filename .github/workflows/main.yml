@@ -167,6 +167,7 @@
             - { env: "xteink-x3-x4"               }
             - { env: "xteink-x4pro"               }
             - { env: "xueersi-xiaomiao"           }
+            - { env: "fatalcore"                  }
 
       steps:
           - uses: actions/checkout@v5
