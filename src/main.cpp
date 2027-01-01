@@ -4,6 +4,7 @@
 #include "esp_ota_ops.h"
 #include "idf/idf_wifi.h"
 #include "idf/launcher_platform.h"
+#include "interface.h"
 #include "nvs_flash.h"
 #if BOOT_LOGIC_ON_NVS
 #include "nvs.h"
@@ -94,6 +95,13 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
         // need the live state every cycle to see the release in time.
         const bool pending =
             !LongPress && (touchPoint.pressed || NextPress || PrevPress || SelPress || EscPress);
+#ifdef LAUNCHER_STOPWATCH
+        // Keep startup input through a full AMOLED redraw, even with LongPress set.
+        if (stopwatchBootScreen && (touchPoint.pressed || SelPress)) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+#endif
         if (!pending || launcherMillis() - timer > 220) {
             // Held across the whole update so _getKeyPress() can never observe (or copy) a
             // half-written KeyStroke. It replaces the old vTaskSuspend() scheme, which could
@@ -370,6 +378,9 @@ void setup() {
     _late_setup_gpio();
 
     // Start Bootscreen timer
+#ifdef LAUNCHER_STOPWATCH
+    stopwatchBootScreen = true;
+#endif
     int i = launcherMillis();
     int j = 0;
     LongPress = true;
@@ -455,6 +466,9 @@ void setup() {
         }
         vTaskDelay(pdMS_TO_TICKS(10)); // time to inputTask
     }
+#ifdef LAUNCHER_STOPWATCH
+    stopwatchBootScreen = false;
+#endif
     // If nothing is done and there's something installed, launch it
     if (launcherBootCurrentApp()) {
         tft->fillScreen(BGCOLOR);
@@ -465,6 +479,9 @@ void setup() {
 
 // If M5 or Enter button is pressed, continue from here
 Launcher:
+#ifdef LAUNCHER_STOPWATCH
+    stopwatchBootScreen = false;
+#endif
     RAM_LOG("launcher-label");
     LongPress = false;
 #ifndef HEADLESS // headless loop() calls getConfigs() itself
