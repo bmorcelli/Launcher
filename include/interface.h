@@ -38,6 +38,10 @@ void _setBrightness(uint8_t brightval);
 **********************************************************************/
 void InputHandler(void);
 
+#ifdef LAUNCHER_STOPWATCH
+extern volatile bool stopwatchBootScreen;
+#endif
+
 /*********************************************************************
 ** Function: powerOff
 ** location: mykeyboard.cpp

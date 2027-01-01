@@ -5,6 +5,7 @@
 #include <interface.h>
 
 constexpr uint32_t kBtnLongPressMs = 500;
+volatile bool stopwatchBootScreen = false;
 
 void _setup_gpio() {
     _fp = 2;
@@ -60,9 +61,11 @@ void InputHandler(void) {
     // OR in: the touch gesture above may already have published a tap or swipe.
     const bool btnAny = btnAActive || btnBActive || emitNext || emitSel || emitPrev || emitEsc;
     if (!btnAny) return;
-    AnyKeyPress = true;
-
     if ((btnAActive || btnBActive) && wakeUpScreen()) return;
+
+    // A held yellow button must get to Select before the generic app shortcut runs.
+    if (stopwatchBootScreen && btnAActive && !emitSel && !btnBActive) return;
+    AnyKeyPress = true;
 
     if (emitNext) NextPress = true;
     if (emitSel) SelPress = true;
