@@ -15,6 +15,7 @@
 #include "mdns.h"
 #include "nvs.h"
 #include "nvs_helpers.h"
+#include <atomic>
 #include <memory>
 #include <stdio.h>
 #include <string.h>
@@ -109,7 +110,32 @@ void wifiEventHandler(void *, esp_event_base_t eventBase, int32_t eventId, void 
 
 bool okOrAlready(esp_err_t err) { return err == ESP_OK || err == ESP_ERR_INVALID_STATE; }
 
+constexpr const char *kHostedInitTask = "hosted_init";
+
+#if defined(LAUNCHER_LATE_WIFI)
+// Boards with LAUNCHER_LATE_WIFI do not start the co-processor at boot, but here,
+// at the first use of Wi-Fi: the boot screen is not held up, and a RESET during
+// it cannot leave the "attempting" mark behind. One attempt per boot.
+bool hostedLateStart() {
+    enum : uint8_t { Idle, Starting, Done };
+    static std::atomic<uint8_t> state{Idle};
+    uint8_t seen = Idle;
+    if (state.compare_exchange_strong(seen, Starting)) {
+        launcherWifiInitSdioAuto(SDIO2_CLK, SDIO2_CMD, SDIO2_D0, SDIO2_D1, SDIO2_D2, SDIO2_D3, SDIO2_RST);
+        state = Done;
+    } else if (seen == Starting) {
+        // The bring-up task ends in launcherWifiStartSta() and comes back here. Any other task fails
+        // meanwhile.
+        return strcmp(pcTaskGetName(nullptr), kHostedInitTask) == 0;
+    }
+    return hostedWifiAvailable;
+}
+#endif
+
 bool ensureWifiInitialized() {
+#if defined(LAUNCHER_LATE_WIFI)
+    if (!hostedLateStart()) return false;
+#endif
     if (!wifiEvents) wifiEvents = xEventGroupCreate();
     if (!wifiEvents) return false;
 
@@ -315,7 +341,7 @@ bool launcherWifiInitHostedSdioGuarded(
     static HostedInitCtx ctx;
     ctx = {clk, cmd, d0, d1, d2, d3, rst, false, false};
     // The hosted stack nests SDIO + RPC, so it needs a roomy stack.
-    if (xTaskCreate(hostedInitTask, "hosted_init", 8192, &ctx, 5, nullptr) != pdPASS) {
+    if (xTaskCreate(hostedInitTask, kHostedInitTask, 8192, &ctx, 5, nullptr) != pdPASS) {
         hostedGuardWrite(kHostedBad);
         hostedWifiAvailable = false;
         printf("[hosted] could not start bring-up task - Wi-Fi disabled.\n");
