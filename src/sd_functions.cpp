@@ -92,6 +92,11 @@ bool setupSdCard() {
         sdcardMounted = false;
         return false;
     } else {
+#if defined(BOARD_SDMMC_DRIVE_CAP)
+        // SDMMC pad strength for boards where the driver's own, set at each mount, corrupts writes.
+        for (int pin : {PIN_SD_CLK, PIN_SD_CMD, PIN_SD_D0, PIN_SD_D1, PIN_SD_D2, PIN_SD_D3})
+            gpio_set_drive_capability(static_cast<gpio_num_t>(pin), BOARD_SDMMC_DRIVE_CAP);
+#endif
         launcherConsolePrintln("SDCARD mounted successfully");
         sdcardMounted = true;
         return true;
